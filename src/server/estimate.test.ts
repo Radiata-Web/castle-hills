@@ -192,7 +192,12 @@ describe("handleEstimateRequest", () => {
     expect(env.LEAD_EMAIL.send).toHaveBeenCalled();
     const sendMock = env.LEAD_EMAIL.send as ReturnType<typeof vi.fn>;
     const sent = sendMock.mock.calls[0]?.[0] as { text: string };
-    expect(sent.text).toContain("Subtotal (internal)");
+    expect(sent.text).toContain("Ballpark estimate range");
+    expect(sent.text).toContain("Fence staining:");
+    expect(sent.text).not.toContain("Subtotal");
+    expect(sent.text).not.toMatch(/Source: ballpark-estimate/);
+    const leadIdOccurrences = sent.text.match(/Lead ID:/g) ?? [];
+    expect(leadIdOccurrences.length).toBe(1);
   });
 
   it("still returns 200 when lead email fails", async () => {

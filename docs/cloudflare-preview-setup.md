@@ -77,10 +77,36 @@ If the Turnstile widget analytics warn about siteverify on the apex host while y
 
 ## Turnstile on Worker Previews
 
-Ballpark/contact show **“We couldn't verify this request. Please try again.”** on HTTP 403 from `gateTurnstile` (siteverify success + action + hostname allowlist).
+Ballpark/contact show **“We couldn't verify this request…”** on HTTP 403 from `gateTurnstile`.
+
+### Secrets (most common Preview failure)
+
+Active Worker secrets **do not** automatically apply to Worker Previews. Logs show  
+`[turnstile] forbidden — secret unset` when `TURNSTILE_SECRET` is missing on the Preview.
+
+Put secrets on the **Preview base config** (shared by all Previews), then redeploy:
+
+```bash
+# Same widget secret already on Active (do not paste into chat/git)
+pnpm exec wrangler preview base-config secret put TURNSTILE_SECRET
+pnpm exec wrangler preview base-config secret put BALLPARK_PRICING_JSON
+
+pnpm exec wrangler preview base-config secret list   # confirm names only
+pnpm run deploy:preview                              # develop Preview picks them up
+pnpm exec wrangler preview secret list --name develop
+```
+
+One-off onto the `develop` Preview only (also creates a new deployment):
+
+```bash
+pnpm exec wrangler preview secret put TURNSTILE_SECRET --name develop
+pnpm exec wrangler preview secret put BALLPARK_PRICING_JSON --name develop
+```
+
+### Domains + hostname allowlist
 
 - **Widget Domains** (dashboard): listed hosts **and their subdomains**. Apex `chstainandrestoration.com` covers `develop.preview.…`; each `*.workers.dev` Preview slug must be listed explicitly (max 10).
-- **`TURNSTILE_HOSTNAMES`** (wrangler vars / Preview vars): server allowlist. Matching is host **or subdomain of** an entry (`isHostnameAllowed`). Stable slug hosts to keep listed: `develop.preview.chstainandrestoration.com`, `develop-castle-hills.ryandey.workers.dev`, `cf-preview.preview.chstainandrestoration.com`, `cf-preview-castle-hills.ryandey.workers.dev`.
+- **`TURNSTILE_HOSTNAMES`** (wrangler vars / Preview vars): server allowlist. Matching is host **or subdomain of** an entry (`isHostnameAllowed`).
 - After changing vars, redeploy Preview (`pnpm run deploy:preview`) — do not flip Active / DNS / apex.
 
 ## Related

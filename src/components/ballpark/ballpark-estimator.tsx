@@ -126,6 +126,8 @@ export function BallparkEstimator() {
 
       const payload = (await res.json().catch(() => ({}))) as EstimateSuccess & {
         error?: string;
+        reason?: string;
+        codes?: string[];
         fieldErrors?: Record<string, string>;
       };
 
@@ -139,7 +141,17 @@ export function BallparkEstimator() {
       }
 
       if (res.status === 403) {
-        setErrorMessage("We couldn't verify this request. Please try again.");
+        // Preview often fails with turnstile_secret_unset before siteverify runs.
+        const detail =
+          payload.reason === "turnstile_secret_unset"
+            ? "Turnstile secret is not set on this Worker Preview."
+            : payload.reason ||
+              (payload.codes?.length ? payload.codes.join(", ") : null);
+        setErrorMessage(
+          detail
+            ? `We couldn't verify this request (${detail}). Please try again.`
+            : "We couldn't verify this request. Please try again.",
+        );
         setPhase("contact");
         return;
       }

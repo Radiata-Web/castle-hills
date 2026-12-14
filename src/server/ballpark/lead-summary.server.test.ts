@@ -43,25 +43,43 @@ const baseComputation: BallparkComputation = {
 };
 
 describe("formatBallparkLeadEmailBody", () => {
-  it("uses labeled sections once per field and omits internal pricing", () => {
+  it("includes scope, internal charges, and customer range without fluff", () => {
     const text = formatBallparkLeadEmailBody(baseRequest, baseComputation);
 
     expect(text).toContain("Contact\n-------");
     expect(text).toContain("Name: Jordan Example");
     expect(text).toContain("ZIP: 75001");
-    expect(text).toContain("Scope (customer answers)");
+    expect(text).toContain("Lead ID: 550e8400-e29b-41d4-a716-446655440000");
+    expect(text.match(/Lead ID:/g)?.length).toBe(1);
+
+    expect(text).toContain("Customer answers (scope)");
     expect(text).toContain("Fence staining: 200 ft × 6 ft = 1200 sq ft");
-    expect(text).toContain("Ballpark estimate range");
+
+    expect(text).toContain("Internal charge (from pricing)");
+    expect(text).toContain("Fence staining: $1,200");
+    expect(text).toContain("Total (internal): $1,200");
+
+    expect(text).toContain("Range shown to customer");
     expect(text).toContain("$1,000 – $1,400");
+
     expect(text).toContain("Customer notes");
     expect(text).toContain("Gate code 1234");
-    expect(text).toContain("Bundle discount info for the customer.");
 
-    expect(text).not.toContain("Subtotal");
-    expect(text.match(/Lead ID:/g)?.length).toBe(1);
-    expect(text).toContain("Lead ID: 550e8400-e29b-41d4-a716-446655440000");
+    expect(text).not.toContain("Disclaimer");
+    expect(text).not.toContain("non-binding ballpark estimate");
+    expect(text).not.toContain("Notices");
+    expect(text).not.toContain("Bundle discount");
     expect(text).not.toContain("bundle_discount");
-    expect(text).not.toMatch(/\$1,200/);
+    expect(text).not.toContain("(469) 225-8434");
+  });
+
+  it("notes when the project minimum raised the customer range", () => {
+    const text = formatBallparkLeadEmailBody(baseRequest, {
+      ...baseComputation,
+      minimumApplied: true,
+      range: { low: 1000, high: 1000, currency: "USD" },
+    });
+    expect(text).toContain("project minimum raised the customer-facing range");
   });
 
   it("shows (none) for empty customer notes", () => {

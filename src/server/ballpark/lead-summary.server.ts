@@ -1,10 +1,4 @@
-import {
-  BALLPARK_DISCLAIMER,
-  formatRange,
-  SERVICE_LABELS,
-  type EstimateRequestNormalized,
-} from "@/lib/ballpark";
-import { PHONE_DISPLAY, SITE_URL } from "@/lib/site";
+import { formatRange, formatUsd, type EstimateRequestNormalized } from "@/lib/ballpark";
 import type { BallparkComputation } from "@/server/ballpark/compute.server";
 import { parsePhoneNumber } from "libphonenumber-js";
 
@@ -25,23 +19,25 @@ function formatPhoneForEmail(phoneE164: string): string {
 }
 
 /**
- * Plain-text body for internal ballpark lead email. Matches what the customer
- * saw on the results step (range + notice messages) plus contact and scope.
- * No rates, subtotals, or per-line dollar amounts.
+ * Plain-text body for internal ballpark lead email.
+ * Staff need: contact, customer answers, computed internal charges, and the
+ * exact range shown on the results step — nothing else.
  */
 export function formatBallparkLeadEmailBody(
   request: EstimateRequestNormalized,
   computation: BallparkComputation,
 ): string {
-  const { contact, project, leadId } = request;
-  const serviceSummary = project.services.map((id) => SERVICE_LABELS[id]).join("; ");
+  const { contact, leadId } = request;
 
   const scopeLines = computation.lineItems.map((item) => `  • ${item.label}: ${item.detail}`);
 
-  const noticeLines =
-    computation.notices.length > 0
-      ? computation.notices.map((n) => `  • ${n.message}`)
-      : ["  • (none)"];
+  const chargeLines = computation.lineItems.map(
+    (item) => `  • ${item.label}: ${formatUsd(item.amount)}`,
+  );
+  chargeLines.push(`  Total (internal): ${formatUsd(computation.subtotal)}`);
+  if (computation.minimumApplied) {
+    chargeLines.push("  Note: project minimum raised the customer-facing range.");
+  }
 
   const notes = contact.notes?.trim() || "(none)";
 
@@ -53,23 +49,18 @@ export function formatBallparkLeadEmailBody(
       `Email: ${contact.email}`,
       `Phone: ${formatPhoneForEmail(contact.phone)}`,
       `ZIP: ${contact.zip}`,
+      `Lead ID: ${leadId}`,
     ]),
     "",
-    section("Project summary", [`Lead ID: ${leadId}`, `Services: ${serviceSummary}`]),
+    section("Customer answers (scope)", scopeLines),
     "",
-    section("Scope (customer answers)", scopeLines),
+    section("Internal charge (from pricing)", chargeLines),
     "",
-    section("Ballpark estimate range (shown to customer)", [
+    section("Range shown to customer", [
       formatRange(computation.range.low, computation.range.high),
     ]),
     "",
     section("Customer notes", [notes]),
-    "",
-    section("Notices (shown to customer)", noticeLines),
-    "",
-    section("Disclaimer (shown to customer)", [BALLPARK_DISCLAIMER]),
-    "",
-    `Castle Hills Stain & Restoration — ${PHONE_DISPLAY} — ${SITE_URL}`,
   ];
 
   return blocks.join("\n");

@@ -4,10 +4,12 @@ import { parsePhoneNumber } from "libphonenumber-js";
 
 export const __CH_SERVER_ONLY__ = "ch-ballpark-server-only";
 
-function section(heading: string, bodyLines: string[]): string {
-  const underline = "-".repeat(heading.length);
-  const body = bodyLines.length > 0 ? bodyLines.join("\n") : "(none)";
-  return `${heading}\n${underline}\n${body}`;
+function section(heading: string, bullets: string[]): string {
+  const body =
+    bullets.length > 0
+      ? bullets.map((line) => (line.startsWith("- ") ? line : `- ${line}`)).join("\n")
+      : "- (none)";
+  return `${heading}\n${body}`;
 }
 
 function formatPhoneForEmail(phoneE164: string): string {
@@ -18,39 +20,20 @@ function formatPhoneForEmail(phoneE164: string): string {
   }
 }
 
-function pad(value: string, width: number): string {
-  return value.length >= width ? value : value + " ".repeat(width - value.length);
-}
-
 /**
- * Monospace-friendly plain-text table: Service | Answers | Charge.
+ * One bullet per selected service: label, answers, and internal charge.
  * Mail path is text-only (no HTML multipart).
  */
-export function formatServicesTable(lineItems: BallparkLineItem[]): string[] {
+export function formatSelectionBullets(lineItems: BallparkLineItem[]): string[] {
   if (lineItems.length === 0) return ["(none)"];
-
-  const headers = ["Service", "Answers", "Charge"] as const;
-  const rows = lineItems.map((item) => [
-    item.label,
-    item.detail,
-    formatUsd(item.amount),
-  ]);
-
-  const widths = headers.map((header, col) =>
-    Math.max(header.length, ...rows.map((row) => row[col]?.length ?? 0)),
+  return lineItems.map(
+    (item) => `${item.label}: ${item.detail} (charge: ${formatUsd(item.amount)})`,
   );
-
-  const formatRow = (cells: string[]) =>
-    cells.map((cell, i) => pad(cell, widths[i]!)).join("  ");
-
-  const rule = widths.map((w) => "-".repeat(w)).join("  ");
-
-  return [formatRow([...headers]), rule, ...rows.map(formatRow)];
 }
 
 /**
  * Plain-text body for internal ballpark lead email.
- * Staff need: contact, customer answers, computed internal charges (incl.
+ * Staff need: contact, selections, computed internal charges (incl.
  * bundle eligibility), and ranges with/without bundle vs what was shown.
  */
 export function formatBallparkLeadEmailBody(
@@ -63,7 +46,7 @@ export function formatBallparkLeadEmailBody(
   const chargeLines = [
     `Total (internal): ${formatUsd(computation.subtotal)}`,
     computation.bundleEligible
-      ? `Bundle discount: Applies (${pct}% — ${computation.lineItems.length} services)`
+      ? `Bundle discount: Applies (${pct}%: ${computation.lineItems.length} services)`
       : `Bundle discount: Does not apply (single service; ${pct}% if bundled)`,
   ];
   if (computation.minimumApplied) {
@@ -71,14 +54,14 @@ export function formatBallparkLeadEmailBody(
   }
 
   const rangeLines = [
-    `Shown to customer (without bundle): ${formatRange(computation.range.low, computation.range.high)}`,
+    `Without bundle: ${formatRange(computation.range.low, computation.range.high)}`,
     `With ${pct}% bundle discount: ${formatRange(computation.rangeWithBundle.low, computation.rangeWithBundle.high)}`,
   ];
 
   const notes = contact.notes?.trim() || "(none)";
 
   const blocks = [
-    "Castle Hills — ballpark estimate lead",
+    "Castle Hills: ballpark estimate lead",
     "",
     section("Contact", [
       `Name: ${contact.name}`,
@@ -88,13 +71,13 @@ export function formatBallparkLeadEmailBody(
       `Lead ID: ${leadId}`,
     ]),
     "",
-    section("Customer answers (scope)", formatServicesTable(computation.lineItems)),
+    section("Selections", formatSelectionBullets(computation.lineItems)),
     "",
-    section("Internal charge (from pricing)", chargeLines),
+    section("Internal charge (from rates)", chargeLines),
     "",
-    section("Range shown to customer", rangeLines),
+    section("Range shown", rangeLines),
     "",
-    section("Customer notes", [notes]),
+    section("Notes", [notes]),
   ];
 
   return blocks.join("\n");

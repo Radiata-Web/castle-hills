@@ -195,8 +195,12 @@ describe("handleEstimateRequest", () => {
     expect(sent.text).toContain("Customer answers (scope)");
     expect(sent.text).toContain("Internal charge (from pricing)");
     expect(sent.text).toContain("Range shown to customer");
-    expect(sent.text).toContain("Fence staining:");
+    expect(sent.text).toMatch(/Service\s+Answers\s+Charge/);
+    expect(sent.text).toContain("Fence staining");
     expect(sent.text).toContain("Total (internal):");
+    expect(sent.text).toContain("Bundle discount:");
+    expect(sent.text).toContain("Shown to customer (without bundle):");
+    expect(sent.text).toContain("bundle discount:");
     expect(sent.text).not.toContain("Disclaimer");
     expect(sent.text).not.toMatch(/Source: ballpark-estimate/);
     const leadIdOccurrences = sent.text.match(/Lead ID:/g) ?? [];

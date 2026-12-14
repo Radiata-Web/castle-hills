@@ -46,6 +46,14 @@ export default function Footer() {
                   </li>
                   <li>
                     <Link
+                      to="/ballpark-estimate"
+                      className="text-sm text-muted-foreground hover:text-primary hover:underline"
+                    >
+                      Ballpark estimate
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
                       to="/contact-us"
                       className="text-sm text-muted-foreground hover:text-primary hover:underline"
                     >

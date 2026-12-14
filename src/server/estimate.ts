@@ -1,7 +1,10 @@
 import { estimateRequestSchema } from "@/lib/ballpark";
 import { TURNSTILE_ACTIONS } from "@/lib/turnstile-sitekey";
 import { computeBallpark } from "@/server/ballpark/compute.server";
-import { buildLeadDetails, buildLeadSubjectSuffix } from "@/server/ballpark/lead-summary.server";
+import {
+  buildLeadSubjectSuffix,
+  formatBallparkLeadEmailBody,
+} from "@/server/ballpark/lead-summary.server";
 import { loadPricingConfig, type PricingConfigEnv } from "@/server/ballpark/pricing-config.server";
 import { toPublicResult } from "@/server/ballpark/public-result";
 import { sendLeadEmail, type LeadEmailEnv } from "@/server/lead-email";
@@ -115,11 +118,8 @@ export async function handleEstimateRequest(
       source: "ballpark-estimate",
       name: parsed.data.contact.name,
       email: parsed.data.contact.email,
-      phone: parsed.data.contact.phone,
-      zip: parsed.data.contact.zip,
-      message: parsed.data.contact.notes,
       leadId: parsed.data.leadId,
-      details: buildLeadDetails(parsed.data, computation),
+      textBody: formatBallparkLeadEmailBody(parsed.data, computation),
       subjectSuffix: buildLeadSubjectSuffix(computation),
     },
     env,

@@ -192,7 +192,19 @@ describe("handleEstimateRequest", () => {
     expect(env.LEAD_EMAIL.send).toHaveBeenCalled();
     const sendMock = env.LEAD_EMAIL.send as ReturnType<typeof vi.fn>;
     const sent = sendMock.mock.calls[0]?.[0] as { text: string };
-    expect(sent.text).toContain("Subtotal (internal)");
+    expect(sent.text).toContain("Customer answers (scope)");
+    expect(sent.text).toContain("Internal charge (from pricing)");
+    expect(sent.text).toContain("Range shown to customer");
+    expect(sent.text).toMatch(/Service\s+Answers\s+Charge/);
+    expect(sent.text).toContain("Fence staining");
+    expect(sent.text).toContain("Total (internal):");
+    expect(sent.text).toContain("Bundle discount:");
+    expect(sent.text).toContain("Shown to customer (without bundle):");
+    expect(sent.text).toContain("bundle discount:");
+    expect(sent.text).not.toContain("Disclaimer");
+    expect(sent.text).not.toMatch(/Source: ballpark-estimate/);
+    const leadIdOccurrences = sent.text.match(/Lead ID:/g) ?? [];
+    expect(leadIdOccurrences.length).toBe(1);
   });
 
   it("still returns 200 when lead email fails", async () => {

@@ -134,5 +134,33 @@ describe("computeBallpark", () => {
     );
     expect(result.notices[0]?.message).toContain("Save 10%");
     expect(result.notices[0]?.message).not.toContain("0.1%");
+    expect(result.bundleDiscountPercentLabel).toBe("10");
+  });
+
+  it("exposes bundle eligibility and a with-bundle range for staff", () => {
+    const single = computeBallpark(
+      project({
+        services: ["deck"],
+        deck: { sqft: 1000 }, // subtotal 2000 → range 1800–2200
+      }),
+      fakeConfig,
+    );
+    expect(single.bundleEligible).toBe(false);
+    expect(single.range).toEqual({ low: 1800, high: 2200, currency: "USD" });
+    // 2000 * 0.9 = 1800 → range 1600–2000
+    expect(single.rangeWithBundle).toEqual({ low: 1600, high: 2000, currency: "USD" });
+
+    const multi = computeBallpark(
+      project({
+        services: ["deck", "fence"],
+        deck: { sqft: 100 },
+        fence: { linearFeet: 50, height: "6" },
+      }),
+      fakeConfig,
+    );
+    expect(multi.bundleEligible).toBe(true);
+    expect(multi.subtotal).toBe(500);
+    expect(multi.rangeWithBundle.low).toBeLessThanOrEqual(multi.range.low);
+    expect(multi.rangeWithBundle.high).toBeLessThanOrEqual(multi.range.high);
   });
 });

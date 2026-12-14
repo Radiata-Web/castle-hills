@@ -16,6 +16,8 @@ export type LeadPayload = {
   leadId?: string;
   /** Internal detail lines for ballpark leads (never returned to the client). */
   details?: string[];
+  /** Pre-formatted plain-text body (ballpark). When set, replaces the default assembly. */
+  textBody?: string;
   /** Appended after the name in the subject, e.g. the customer range. */
   subjectSuffix?: string;
   /**
@@ -94,19 +96,21 @@ export async function sendLeadEmail(
   if (lead.subjectSuffix) subjectParts.push(` — ${lead.subjectSuffix}`);
   const subject = subjectParts.join("");
 
-  const text = [
-    `Source: ${lead.source}`,
-    lead.leadId ? `Lead ID: ${lead.leadId}` : null,
-    `Name: ${lead.name}`,
-    `Email: ${lead.email}`,
-    lead.phone ? `Phone: ${lead.phone}` : null,
-    lead.zip ? `ZIP: ${lead.zip}` : null,
-    lead.message ? `Message: ${lead.message}` : null,
-    lead.details && lead.details.length > 0 ? lead.details.join("\n") : null,
-    lead.answers ? `Answers JSON: ${JSON.stringify(lead.answers)}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const text =
+    lead.textBody?.trim() ||
+    [
+      `Source: ${lead.source}`,
+      lead.leadId ? `Lead ID: ${lead.leadId}` : null,
+      `Name: ${lead.name}`,
+      `Email: ${lead.email}`,
+      lead.phone ? `Phone: ${lead.phone}` : null,
+      lead.zip ? `ZIP: ${lead.zip}` : null,
+      lead.message ? `Message: ${lead.message}` : null,
+      lead.details && lead.details.length > 0 ? lead.details.join("\n") : null,
+      lead.answers ? `Answers JSON: ${JSON.stringify(lead.answers)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
   try {
     const result = await binding.send({

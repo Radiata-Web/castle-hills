@@ -41,8 +41,8 @@
     "LEAD_TO_EMAIL": "ryandeyp@gmail.com",
     "LEAD_FROM_EMAIL": "noreply@chstainandrestoration.com",
     "VITE_TURNSTILE_SITE_KEY": "0x4AAAAAAF5ChtHZn6ut0JFm",
-    // Exact hostnames only (server allowlist is not subdomain-aware).
-    "TURNSTILE_HOSTNAMES": "chstainandrestoration.com,www.chstainandrestoration.com,preview.chstainandrestoration.com,localhost,127.0.0.1,castle-hills.ryandey.workers.dev,ballpark-castle-hills.ryandey.workers.dev,cf-preview-castle-hills.ryandey.workers.dev,preview-castle-hills.ryandey.workers.dev",
+    // Host + subdomains (see isHostnameAllowed). Keep stable Preview slug hosts listed.
+    "TURNSTILE_HOSTNAMES": "chstainandrestoration.com,www.chstainandrestoration.com,preview.chstainandrestoration.com,develop.preview.chstainandrestoration.com,cf-preview.preview.chstainandrestoration.com,localhost,127.0.0.1,castle-hills.ryandey.workers.dev,develop-castle-hills.ryandey.workers.dev,ballpark-castle-hills.ryandey.workers.dev,cf-preview-castle-hills.ryandey.workers.dev,preview-castle-hills.ryandey.workers.dev",
   },
   "send_email": [
     {
@@ -62,7 +62,7 @@
       "LEAD_TO_EMAIL": "ryandeyp@gmail.com",
       "LEAD_FROM_EMAIL": "noreply-preview@chstainandrestoration.com",
       "VITE_TURNSTILE_SITE_KEY": "0x4AAAAAAF5ChtHZn6ut0JFm",
-      "TURNSTILE_HOSTNAMES": "chstainandrestoration.com,www.chstainandrestoration.com,preview.chstainandrestoration.com,localhost,127.0.0.1,castle-hills.ryandey.workers.dev,ballpark-castle-hills.ryandey.workers.dev,cf-preview-castle-hills.ryandey.workers.dev,preview-castle-hills.ryandey.workers.dev",
+      "TURNSTILE_HOSTNAMES": "chstainandrestoration.com,www.chstainandrestoration.com,preview.chstainandrestoration.com,develop.preview.chstainandrestoration.com,cf-preview.preview.chstainandrestoration.com,localhost,127.0.0.1,castle-hills.ryandey.workers.dev,develop-castle-hills.ryandey.workers.dev,ballpark-castle-hills.ryandey.workers.dev,cf-preview-castle-hills.ryandey.workers.dev,preview-castle-hills.ryandey.workers.dev",
     },
     "send_email": [
       {

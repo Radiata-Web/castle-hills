@@ -1,0 +1,38 @@
+# Manual / fallback preview deploy to Worker `castle-hills` via `wrangler preview`.
+# Prefer Cloudflare Workers Builds (production branch = main → wrangler deploy;
+# other branches → wrangler preview). This Action must NOT promote Active and
+# must NOT target a separate `castle-hills-preview` Worker.
+#
+# Requires GitHub secrets CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (Ryan adds
+# in repo Settings → Secrets — never paste into chat).
+name: Cloudflare preview
+
+on:
+  push:
+    branches: [develop, cf-preview]
+  workflow_dispatch:
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm run build
+      - run: pnpm run check:pricing-leak
+      - name: Publish Worker Preview
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: preview

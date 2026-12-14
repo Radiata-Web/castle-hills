@@ -20,11 +20,8 @@ function formatPhoneForEmail(phoneE164: string): string {
   }
 }
 
-/**
- * One bullet per selected service: label, answers, and internal charge.
- * Mail path is text-only (no HTML multipart).
- */
-export function formatSelectionBullets(lineItems: BallparkLineItem[]): string[] {
+/** One bullet per selected service: label, answers, and internal charge. */
+function formatSelectionBullets(lineItems: BallparkLineItem[]): string[] {
   if (lineItems.length === 0) return ["(none)"];
   return lineItems.map(
     (item) => `${item.label}: ${item.detail} (charge: ${formatUsd(item.amount)})`,

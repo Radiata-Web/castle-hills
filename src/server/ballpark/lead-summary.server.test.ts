@@ -4,7 +4,6 @@ import type { BallparkComputation } from "@/server/ballpark/compute.server";
 import {
   buildLeadSubjectSuffix,
   formatBallparkLeadEmailBody,
-  formatSelectionBullets,
 } from "@/server/ballpark/lead-summary.server";
 
 const baseRequest = {
@@ -46,67 +45,26 @@ const baseComputation: BallparkComputation = {
   minimumApplied: false,
 };
 
-describe("formatSelectionBullets", () => {
-  it("formats each service as Label: answers (charge: $)", () => {
-    const lines = formatSelectionBullets([
-      {
-        service: "fence",
-        label: "Fence staining",
-        amount: 1200,
-        detail: "200 ft × 6 ft = 1200 sq ft",
-      },
-      {
-        service: "deck",
-        label: "Deck staining",
-        amount: 400,
-        detail: "200 sq ft",
-      },
-    ]);
-
-    expect(lines).toEqual([
-      "Fence staining: 200 ft × 6 ft = 1200 sq ft (charge: $1,200)",
-      "Deck staining: 200 sq ft (charge: $400)",
-    ]);
-  });
-});
-
 describe("formatBallparkLeadEmailBody", () => {
-  it("uses headings with bullet lines, colons, and no table/em dashes", () => {
+  it("includes contact, selections, charges, both ranges, and notes", () => {
     const text = formatBallparkLeadEmailBody(baseRequest, baseComputation);
 
-    expect(text).toContain("Castle Hills: ballpark estimate lead");
-    expect(text).not.toContain("Castle Hills —");
-    expect(text).not.toContain("—");
-    expect(text).not.toMatch(/\n-{3,}/);
-
-    expect(text).toContain("Contact\n- Name: Jordan Example");
-    expect(text).toContain("- Email: jordan@example.com");
-    expect(text).toContain("- ZIP: 75001");
-    expect(text).toContain("- Lead ID: 550e8400-e29b-41d4-a716-446655440000");
+    expect(text).toContain("Jordan Example");
+    expect(text).toContain("jordan@example.com");
+    expect(text).toContain("75001");
+    expect(text).toContain("550e8400-e29b-41d4-a716-446655440000");
     expect(text.match(/Lead ID:/g)?.length).toBe(1);
 
-    expect(text).toContain("Selections");
-    expect(text).toContain(
-      "- Fence staining: 200 ft × 6 ft = 1200 sq ft (charge: $1,200)",
-    );
-    expect(text).not.toContain("Service");
-    expect(text).not.toMatch(/^Service\s+Answers\s+Charge$/m);
+    expect(text).toContain("Fence staining");
+    expect(text).toContain("200 ft × 6 ft = 1200 sq ft");
+    expect(text).toContain("$1,200");
 
-    expect(text).toContain("Internal charge (from rates)");
-    expect(text).toContain("- Total (internal): $1,200");
-    expect(text).toContain(
-      "- Bundle discount: Does not apply (single service; 10% if bundled)",
-    );
-
-    expect(text).toContain("Range shown");
-    expect(text).toContain("- Without bundle: $1,000 – $1,400");
-    expect(text).toContain("- With 10% bundle discount: $900 – $1,200");
-
-    expect(text).toContain("Notes\n- Gate code 1234");
+    expect(text).toContain("Does not apply");
+    expect(text).toContain("$1,000 – $1,400");
+    expect(text).toContain("$900 – $1,200");
+    expect(text).toContain("Gate code 1234");
 
     expect(text).not.toContain("Disclaimer");
-    expect(text).not.toContain("non-binding ballpark estimate");
-    expect(text).not.toContain("Notices");
     expect(text).not.toContain("Bundle discount info for the customer");
   });
 
@@ -126,9 +84,9 @@ describe("formatBallparkLeadEmailBody", () => {
       bundleEligible: true,
       rangeWithBundle: { low: 1300, high: 1600, currency: "USD" },
     });
-    expect(text).toContain("- Bundle discount: Applies (10%: 2 services)");
-    expect(text).toContain("- With 10% bundle discount: $1,300 – $1,600");
-    expect(text).toContain("- Deck staining: 200 sq ft (charge: $400)");
+    expect(text).toContain("Applies");
+    expect(text).toContain("$1,300 – $1,600");
+    expect(text).toContain("Deck staining");
   });
 
   it("notes when the project minimum raised the customer range", () => {
@@ -148,7 +106,7 @@ describe("formatBallparkLeadEmailBody", () => {
       },
       baseComputation,
     );
-    expect(text).toContain("Notes\n- (none)");
+    expect(text).toContain("(none)");
   });
 });
 

@@ -24,6 +24,21 @@ export function parseHostnameAllowlist(raw: string | undefined): Set<string> {
 }
 
 /**
+ * Match Turnstile Domains semantics: an allowlist entry covers that host and its subdomains.
+ * Exact-only matching rejected Worker Preview slug hosts like
+ * `develop.preview.chstainandrestoration.com` even when apex/`preview.` was listed.
+ */
+export function isHostnameAllowed(hostname: string, allowlist: Set<string>): boolean {
+  const host = hostname.trim().toLowerCase();
+  if (!host || allowlist.size === 0) return false;
+  if (allowlist.has(host)) return true;
+  for (const allowed of allowlist) {
+    if (host.endsWith(`.${allowed}`)) return true;
+  }
+  return false;
+}
+
+/**
  * Canonical siteverify: success === true, expected action, hostname allowlist.
  */
 export async function verifyTurnstileToken(
@@ -74,7 +89,7 @@ export async function verifyTurnstileToken(
   if (
     !result.success ||
     action !== options.expectedAction ||
-    !options.expectedHostnames.has(hostname)
+    !isHostnameAllowed(hostname, options.expectedHostnames)
   ) {
     return {
       ok: false,

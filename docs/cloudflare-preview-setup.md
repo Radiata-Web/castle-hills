@@ -75,6 +75,14 @@ pnpm run deploy:preview
 
 If the Turnstile widget analytics warn about siteverify on the apex host while you are only testing on `preview.`, that is expected until public traffic hits the Worker on apex/`www`. Confirm server logs show `[turnstile]` siteverify for the Preview hostname you actually submitted from.
 
+## Turnstile on Worker Previews
+
+Ballpark/contact show **“We couldn't verify this request. Please try again.”** on HTTP 403 from `gateTurnstile` (siteverify success + action + hostname allowlist).
+
+- **Widget Domains** (dashboard): listed hosts **and their subdomains**. Apex `chstainandrestoration.com` covers `develop.preview.…`; each `*.workers.dev` Preview slug must be listed explicitly (max 10).
+- **`TURNSTILE_HOSTNAMES`** (wrangler vars / Preview vars): server allowlist. Matching is host **or subdomain of** an entry (`isHostnameAllowed`). Stable slug hosts to keep listed: `develop.preview.chstainandrestoration.com`, `develop-castle-hills.ryandey.workers.dev`, `cf-preview.preview.chstainandrestoration.com`, `cf-preview-castle-hills.ryandey.workers.dev`.
+- After changing vars, redeploy Preview (`pnpm run deploy:preview`) — do not flip Active / DNS / apex.
+
 ## Related
 
 - Migration plan: `docs/cloudflare-pages-migration-plan.md`

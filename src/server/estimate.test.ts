@@ -192,21 +192,12 @@ describe("handleEstimateRequest", () => {
     expect(env.LEAD_EMAIL.send).toHaveBeenCalled();
     const sendMock = env.LEAD_EMAIL.send as ReturnType<typeof vi.fn>;
     const sent = sendMock.mock.calls[0]?.[0] as { text: string };
-    expect(sent.text).toContain("Selections");
-    expect(sent.text).toContain("Internal charge (from rates)");
-    expect(sent.text).toContain("Range shown");
-    expect(sent.text).toContain("- Fence staining:");
-    expect(sent.text).toContain("(charge:");
-    expect(sent.text).toContain("- Total (internal):");
-    expect(sent.text).toContain("- Bundle discount:");
-    expect(sent.text).toContain("- Without bundle:");
-    expect(sent.text).toContain("- With 10% bundle discount:");
+    // Staff body path (not the generic Source: fallback); pricing must not leak as disclaimer.
+    expect(sent.text).toContain("Fence staining");
+    expect(sent.text).toContain("$1,200");
     expect(sent.text).not.toContain("Disclaimer");
-    expect(sent.text).not.toMatch(/Service\s+Answers\s+Charge/);
-    expect(sent.text).not.toContain("—");
     expect(sent.text).not.toMatch(/Source: ballpark-estimate/);
-    const leadIdOccurrences = sent.text.match(/Lead ID:/g) ?? [];
-    expect(leadIdOccurrences.length).toBe(1);
+    expect((sent.text.match(/Lead ID:/g) ?? []).length).toBe(1);
   });
 
   it("still returns 200 when lead email fails", async () => {

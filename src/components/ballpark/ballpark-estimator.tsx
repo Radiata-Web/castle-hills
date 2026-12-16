@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { ContactStep, type ContactFormOutput } from "@/components/ballpark/contact-step";
 import {
   EMPTY_DRAFT,
@@ -8,6 +8,12 @@ import {
   draftToProject,
   type BallparkDraft,
 } from "@/components/ballpark/draft";
+import {
+  INITIAL_FLOW,
+  estimatorReducer,
+  isContactVisible,
+  isSubmitting,
+} from "@/components/ballpark/estimator-flow";
 import { EstimatorAside } from "@/components/ballpark/estimator-aside";
 import {
   FIRST_ITEM_BY_SERVICE,
@@ -23,8 +29,6 @@ import type { EstimateSuccess, ServiceId } from "@/lib/ballpark";
 import { PHONE_DISPLAY } from "@/lib/site";
 import { TURNSTILE_ACTIONS } from "@/lib/turnstile-sitekey";
 
-type Phase = "project" | "contact" | "submitting" | "result" | "error";
-
 function newLeadId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -33,7 +37,7 @@ function newLeadId(): string {
 }
 
 export function BallparkEstimator() {
-  const [phase, setPhase] = useState<Phase>("project");
+  const [flow, dispatch] = useReducer(estimatorReducer, INITIAL_FLOW);
   const [draft, setDraft] = useState<BallparkDraft>(EMPTY_DRAFT);
   const [item, setItem] = useState<QuestionnaireStepId>("services");
   const [errors, setErrors] = useState<Partial<Record<QuestionnaireStepId, string>>>({});
@@ -46,19 +50,18 @@ export function BallparkEstimator() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [turnstileHint, setTurnstileHint] = useState<string | null>(null);
-  const [minimumOpen, setMinimumOpen] = useState(false);
-  /** Keep contact + Turnstile mounted after first visit so tokens survive phase changes. */
-  const [contactMounted, setContactMounted] = useState(false);
-  if ((phase === "contact" || phase === "submitting") && !contactMounted) {
-    setContactMounted(true);
-  }
 
   const cardRef = useRef<HTMLElement>(null);
   const contactHeadingSynced = useRef(false);
   const resultHeadingSynced = useRef(false);
+  /** Ignore dialog onOpenChange(false) when Add service closed it. */
+  const skipUpsellDismissRef = useRef(false);
+  /** Keep + onOpenChange can both fire; only one confirm POST. */
+  const confirmStartedRef = useRef(false);
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
 
   useEffect(() => {
-    // Drop any leftover draft from the previous persistence behavior.
     try {
       sessionStorage.removeItem("ch-ballpark-draft");
     } catch {
@@ -72,35 +75,39 @@ export function BallparkEstimator() {
     if (top < 0) {
       cardRef.current.scrollIntoView({ block: "start" });
     }
-  }, [item, phase]);
+  }, [item, flow.phase]);
 
   useEffect(() => {
-    if (phase === "contact" && !contactHeadingSynced.current) {
+    if (flow.phase === "contact" && !contactHeadingSynced.current) {
       contactHeadingSynced.current = true;
       const el = cardRef.current?.querySelector<HTMLElement>("h2");
       el?.focus();
     }
-    if (phase !== "contact") contactHeadingSynced.current = false;
-  }, [phase]);
+    if (flow.phase !== "contact") contactHeadingSynced.current = false;
+  }, [flow.phase]);
 
   useEffect(() => {
-    if (phase === "result" && result && !resultHeadingSynced.current) {
+    if (flow.phase === "result" && result && !resultHeadingSynced.current) {
       resultHeadingSynced.current = true;
       const el = cardRef.current?.querySelector<HTMLElement>("h2");
       el?.focus();
-      if (result.notices.some((n) => n.code === "project_minimum")) {
-        const timer = window.setTimeout(() => setMinimumOpen(true), 400);
+      if (result.notices.some((n) => n.code === "project_minimum") && !flow.staffNotified) {
+        const timer = window.setTimeout(() => dispatch({ type: "OPEN_UPSELL" }), 400);
         return () => window.clearTimeout(timer);
       }
     }
-    if (phase !== "result") {
+    if (flow.phase !== "result") {
       resultHeadingSynced.current = false;
-      setMinimumOpen(false);
     }
-  }, [phase, result]);
+  }, [flow.phase, flow.staffNotified, result]);
 
-  async function submit(contactValues: ContactFormOutput, token: string) {
-    setPhase("submitting");
+  async function submit(
+    contactValues: ContactFormOutput,
+    token: string,
+    intent: "estimate" | "confirm",
+  ) {
+    const quiet = intent === "confirm" && flow.phase === "result" && result != null;
+    dispatch({ type: "SUBMIT_START", intent, quiet });
     setErrorMessage(null);
     setFieldErrors({});
 
@@ -121,6 +128,7 @@ export function BallparkEstimator() {
             notes: contactValues.notes || undefined,
           },
           project,
+          ...(intent === "confirm" ? { confirmSelection: true } : {}),
         }),
       });
 
@@ -133,48 +141,87 @@ export function BallparkEstimator() {
       setTurnstileReset((n) => n + 1);
 
       if (res.ok && payload.status === "ok") {
+        const underMinimum = payload.notices.some((n) => n.code === "project_minimum");
+        confirmStartedRef.current = false;
         setResult(payload);
-        setPhase("result");
+        dispatch({ type: "SUBMIT_OK", underMinimum, intent });
+        return;
+      }
+
+      if (intent === "confirm") {
+        confirmStartedRef.current = false;
+        dispatch({ type: "SUBMIT_FAIL", recovery: "contact", intent });
+        setErrorMessage(
+          res.status === 429
+            ? "Too many tries in a short time. Please wait a minute and try again."
+            : "Please complete verification so we can save your ballpark for the team.",
+        );
         return;
       }
 
       if (res.status === 403) {
         setErrorMessage("We couldn't verify this request. Please try again.");
-        setPhase("contact");
+        dispatch({ type: "SUBMIT_FAIL", recovery: "contact", intent });
         return;
       }
       if (res.status === 429) {
         setErrorMessage("Too many tries in a short time. Please wait a minute and try again.");
-        setPhase("contact");
+        dispatch({ type: "SUBMIT_FAIL", recovery: "contact", intent });
         return;
       }
       if (res.status === 400 && payload.fieldErrors) {
         setFieldErrors(payload.fieldErrors);
-        const projectError = Object.keys(payload.fieldErrors).some((k) => k.startsWith("project."));
-        setPhase(projectError ? "project" : "contact");
+        const projectError = Object.keys(payload.fieldErrors).some((k) =>
+          k.startsWith("project."),
+        );
         setErrorMessage("Please check the highlighted fields and try again.");
+        dispatch({
+          type: "SUBMIT_FAIL",
+          recovery: projectError ? "project" : "contact",
+          intent,
+        });
         return;
       }
       if (res.status === 503 && payload.error === "pricing_unavailable") {
         setErrorMessage(
           `Online pricing isn't available right now. Call ${PHONE_DISPLAY} and we'll help right away.`,
         );
-        setPhase("error");
+        dispatch({ type: "SUBMIT_FAIL", recovery: "error", intent });
         return;
       }
 
       setErrorMessage(
         `Something went wrong on our end. Call ${PHONE_DISPLAY} and we'll help right away.`,
       );
-      setPhase("error");
+      dispatch({ type: "SUBMIT_FAIL", recovery: "error", intent });
     } catch {
       setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
+      if (intent === "confirm") {
+        confirmStartedRef.current = false;
+        dispatch({ type: "SUBMIT_FAIL", recovery: "contact", intent });
+        setErrorMessage("Please complete verification so we can save your ballpark for the team.");
+        return;
+      }
       setErrorMessage(
         `Something went wrong on our end. Call ${PHONE_DISPLAY} and we'll help right away.`,
       );
-      setPhase("error");
+      dispatch({ type: "SUBMIT_FAIL", recovery: "error", intent });
     }
+  }
+
+  function beginConfirm() {
+    const current = flowRef.current;
+    if (!contact || current.staffNotified || confirmStartedRef.current) return;
+    if (current.upsell !== "open") return;
+    confirmStartedRef.current = true;
+    dispatch({ type: "KEEP_OR_DISMISS_UPSELL" });
+    if (turnstileToken) {
+      void submit(contact, turnstileToken, "confirm");
+      return;
+    }
+    dispatch({ type: "GOTO_CONTACT", confirmSelection: true });
+    setErrorMessage("Please complete verification so we can save your ballpark for the team.");
   }
 
   function handleContactSubmit(values: ContactFormOutput) {
@@ -183,35 +230,49 @@ export function BallparkEstimator() {
       setErrorMessage("Please complete the human verification challenge.");
       return;
     }
-    void submit(values, turnstileToken);
+    void submit(values, turnstileToken, flow.confirmSelection ? "confirm" : "estimate");
   }
 
   function handleProjectComplete() {
     if (contact) {
       if (!turnstileToken) {
-        setPhase("contact");
+        dispatch({ type: "GOTO_CONTACT" });
         setErrorMessage("Please complete the human verification challenge.");
         return;
       }
-      void submit(contact, turnstileToken);
+      void submit(contact, turnstileToken, "estimate");
       return;
     }
-    setPhase("contact");
+    dispatch({ type: "GOTO_CONTACT" });
   }
 
   function handleAddService(service: ServiceId) {
+    skipUpsellDismissRef.current = true;
+    confirmStartedRef.current = false;
     const nextServices = draft.services.includes(service)
       ? draft.services
       : [...draft.services, service];
     setDraft({ ...draft, services: nextServices });
     setItem(FIRST_ITEM_BY_SERVICE[service]);
-    setPhase("project");
-    setMinimumOpen(false);
+    dispatch({ type: "ADD_SERVICE" });
+  }
+
+  function handleMinimumOpenChange(open: boolean) {
+    if (!open) {
+      if (!skipUpsellDismissRef.current) beginConfirm();
+      skipUpsellDismissRef.current = false;
+    }
+  }
+
+  function handleKeepMinimum() {
+    beginConfirm();
   }
 
   const enabledCount = enabledQuestions(draft.services).length;
   const contactProgressCurrent = enabledCount + 1;
   const contactProgressTotal = enabledCount + 1;
+  const contactVisible = isContactVisible(flow);
+  const submitting = isSubmitting(flow);
 
   return (
     <div className="space-y-6">
@@ -221,7 +282,7 @@ export function BallparkEstimator() {
           aria-label="Ballpark estimate questions"
           className="rounded-2xl bg-card border border-transparent shadow-[0_1px_2px_oklch(0_0_0/0.06),0_8px_24px_-8px_oklch(0_0_0/0.12)] p-5 sm:p-8"
         >
-          {phase === "project" ? (
+          {flow.phase === "project" ? (
             <ProjectQuestionnaire
               draft={draft}
               onDraftChange={setDraft}
@@ -233,13 +294,8 @@ export function BallparkEstimator() {
             />
           ) : null}
 
-          {/* Contact + Turnstile stay mounted after first visit so tokens survive re-visits */}
-          {contactMounted ? (
-            <div
-              className={
-                phase === "contact" || phase === "submitting" ? "space-y-4" : "hidden"
-              }
-            >
+          {flow.contactMounted ? (
+            <div className={contactVisible ? "space-y-4" : "hidden"}>
               <ProgressBar current={contactProgressCurrent} total={contactProgressTotal} />
               {errorMessage ? (
                 <Alert variant="destructive">
@@ -255,7 +311,7 @@ export function BallparkEstimator() {
                 defaultValues={contact ?? undefined}
                 honeypot={honeypot}
                 onHoneypotChange={setHoneypot}
-                submitting={phase === "submitting"}
+                submitting={submitting}
                 canSubmit={Boolean(turnstileToken)}
                 verificationSlot={
                   <>
@@ -276,31 +332,33 @@ export function BallparkEstimator() {
                   </>
                 }
                 onBack={() => {
+                  confirmStartedRef.current = false;
                   const enabled = enabledQuestions(draft.services);
                   setItem(enabled[enabled.length - 1]?.name ?? "services");
-                  setPhase("project");
+                  dispatch({ type: "GOTO_PROJECT" });
                 }}
                 onSubmit={handleContactSubmit}
               />
             </div>
           ) : null}
 
-          {phase === "result" && result ? (
+          {flow.phase === "result" && result ? (
             <ResultPanel
               result={result}
               summary={buildProjectSummary(draft)}
-              minimumOpen={minimumOpen}
-              onMinimumOpenChange={setMinimumOpen}
+              minimumOpen={flow.upsell === "open"}
+              onMinimumOpenChange={handleMinimumOpenChange}
               onAddService={handleAddService}
-              onKeepMinimum={() => setMinimumOpen(false)}
+              onKeepMinimum={handleKeepMinimum}
               onEdit={() => {
+                confirmStartedRef.current = false;
                 setItem("services");
-                setPhase("project");
+                dispatch({ type: "GOTO_PROJECT" });
               }}
             />
           ) : null}
 
-          {phase === "error" ? (
+          {flow.phase === "error" ? (
             <div className="space-y-4">
               <Alert variant="destructive">
                 <AlertDescription>{errorMessage}</AlertDescription>
@@ -308,7 +366,7 @@ export function BallparkEstimator() {
               <button
                 type="button"
                 className="text-sm font-medium text-primary underline underline-offset-4"
-                onClick={() => setPhase(contact ? "contact" : "project")}
+                onClick={() => dispatch({ type: "RETRY_FROM_ERROR", hasContact: Boolean(contact) })}
               >
                 Try again
               </button>

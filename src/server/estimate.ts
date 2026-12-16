@@ -113,20 +113,31 @@ export async function handleEstimateRequest(
   const computation = computeBallpark(parsed.data.project, cfg);
   const publicResult = toPublicResult(parsed.data.leadId, computation);
 
-  const mail = await sendLeadEmail(
-    {
-      source: "ballpark-estimate",
-      name: parsed.data.contact.name,
-      email: parsed.data.contact.email,
-      leadId: parsed.data.leadId,
-      textBody: formatBallparkLeadEmailBody(parsed.data, computation),
-      subjectSuffix: buildLeadSubjectSuffix(computation),
-    },
-    env,
-  );
+  // Under-minimum opens the upsell dialog; wait until the customer keeps that
+  // ballpark (confirmSelection) or resubmits above the minimum.
+  const shouldNotifyStaff =
+    !computation.minimumApplied || parsed.data.confirmSelection === true;
 
-  if (!mail.ok && !mail.dryRun) {
-    console.error("[estimate] lead email failed after pricing", mail.reason, {
+  if (shouldNotifyStaff) {
+    const mail = await sendLeadEmail(
+      {
+        source: "ballpark-estimate",
+        name: parsed.data.contact.name,
+        email: parsed.data.contact.email,
+        leadId: parsed.data.leadId,
+        textBody: formatBallparkLeadEmailBody(parsed.data, computation),
+        subjectSuffix: buildLeadSubjectSuffix(computation),
+      },
+      env,
+    );
+
+    if (!mail.ok && !mail.dryRun) {
+      console.error("[estimate] lead email failed after pricing", mail.reason, {
+        leadId: parsed.data.leadId,
+      });
+    }
+  } else {
+    console.info("[estimate] deferred lead email — project minimum upsell open", {
       leadId: parsed.data.leadId,
     });
   }

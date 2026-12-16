@@ -11,6 +11,12 @@
  *   or a deploy will re-attach it to Active.
  *
  * Turnstile: reuse production public sitekey. Secret: TURNSTILE_SECRET.
+ * Lead mail: LEAD_TO_EMAIL + LEAD_FROM_EMAIL are Worker secrets (never commit).
+ *   Active:  wrangler secret put LEAD_TO_EMAIL
+ *            wrangler secret put LEAD_FROM_EMAIL
+ *   Preview: wrangler preview base-config secret put LEAD_TO_EMAIL
+ *            wrangler preview base-config secret put LEAD_FROM_EMAIL
+ *            (and/or wrangler preview secret put … --name <preview>)
  * Never `wrangler deploy --temporary`.
  */
 {
@@ -38,8 +44,7 @@
     },
   },
   "vars": {
-    "LEAD_TO_EMAIL": "ryandeyp@gmail.com",
-    "LEAD_FROM_EMAIL": "noreply@chstainandrestoration.com",
+    // Public only. LEAD_TO_EMAIL / LEAD_FROM_EMAIL: Worker secrets (see file header).
     "VITE_TURNSTILE_SITE_KEY": "0x4AAAAAAF5ChtHZn6ut0JFm",
     // Host + subdomains (see isHostnameAllowed). Include ryandey.workers.dev so
     // Workers version URLs like 74ae1a47-castle-hills.ryandey.workers.dev match
@@ -61,8 +66,7 @@
   ],
   "previews": {
     "vars": {
-      "LEAD_TO_EMAIL": "ryandeyp@gmail.com",
-      "LEAD_FROM_EMAIL": "noreply-preview@chstainandrestoration.com",
+      // Public only. Lead emails: Preview / base-config secrets (see file header).
       "VITE_TURNSTILE_SITE_KEY": "0x4AAAAAAF5ChtHZn6ut0JFm",
       "TURNSTILE_HOSTNAMES": "chstainandrestoration.com,www.chstainandrestoration.com,preview.chstainandrestoration.com,develop.preview.chstainandrestoration.com,cf-preview.preview.chstainandrestoration.com,localhost,127.0.0.1,ryandey.workers.dev,castle-hills.ryandey.workers.dev,develop-castle-hills.ryandey.workers.dev,ballpark-castle-hills.ryandey.workers.dev,cf-preview-castle-hills.ryandey.workers.dev,preview-castle-hills.ryandey.workers.dev",
     },

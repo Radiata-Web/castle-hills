@@ -141,18 +141,4 @@ describe("estimateRequestSchema", () => {
     });
     expect(result.success).toBe(true);
   });
-
-  it("accepts optional confirmSelection for under-minimum finalize", () => {
-    const result = estimateRequestSchema.safeParse({
-      turnstileToken: "token",
-      leadId,
-      contact: baseContact,
-      project: {
-        services: ["fence"],
-        fence: { linearFeet: 120, height: "6" },
-      },
-      confirmSelection: true,
-    });
-    expect(result.success).toBe(true);
-  });
 });

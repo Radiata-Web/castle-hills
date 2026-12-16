@@ -200,6 +200,39 @@ describe("handleEstimateRequest", () => {
     expect((sent.text.match(/Lead ID:/g) ?? []).length).toBe(1);
   });
 
+  it("does not email staff on the first under-minimum response", async () => {
+    const env = baseEnv();
+    const result = await handleEstimateRequest(
+      validBody({
+        project: { services: ["fence"], fence: { linearFeet: 10, height: "6" } },
+      }),
+      env,
+      { fetchImpl: fakeFetchOk(), skipRateLimit: true },
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body.status).toBe("ok");
+    expect(
+      (result.body.notices as Array<{ code: string }>).some((n) => n.code === "project_minimum"),
+    ).toBe(true);
+    expect(env.LEAD_EMAIL.send).not.toHaveBeenCalled();
+  });
+
+  it("emails staff for an under-minimum project only when confirmSelection is true", async () => {
+    const env = baseEnv();
+    const result = await handleEstimateRequest(
+      validBody({
+        confirmSelection: true,
+        project: { services: ["fence"], fence: { linearFeet: 10, height: "6" } },
+      }),
+      env,
+      { fetchImpl: fakeFetchOk(), skipRateLimit: true },
+    );
+
+    expect(result.status).toBe(200);
+    expect(env.LEAD_EMAIL.send).toHaveBeenCalledTimes(1);
+  });
+
   it("still returns 200 when lead email fails", async () => {
     const env = baseEnv({
       LEAD_EMAIL: {

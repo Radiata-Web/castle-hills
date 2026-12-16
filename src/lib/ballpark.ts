@@ -173,6 +173,12 @@ export const estimateRequestSchema = z.strictObject({
   website: z.literal("").optional(),
   contact: contactSchema,
   project: projectSchema,
+  /**
+   * When the project is under the minimum, the first response opens the upsell
+   * dialog and must not email staff yet. Set true only after the customer keeps
+   * that ballpark (selection is final).
+   */
+  confirmSelection: z.boolean().optional(),
 });
 
 export type EstimateRequest = z.input<typeof estimateRequestSchema>;

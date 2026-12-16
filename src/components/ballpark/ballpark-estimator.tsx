@@ -47,6 +47,8 @@ export function BallparkEstimator() {
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [turnstileHint, setTurnstileHint] = useState<string | null>(null);
   const [minimumOpen, setMinimumOpen] = useState(false);
+  /** After Keep/dismiss on the minimum dialog, POST once with confirmSelection. */
+  const [pendingConfirm, setPendingConfirm] = useState(false);
   /** Keep contact + Turnstile mounted after first visit so tokens survive phase changes. */
   const [contactMounted, setContactMounted] = useState(false);
   if ((phase === "contact" || phase === "submitting") && !contactMounted) {
@@ -56,6 +58,10 @@ export function BallparkEstimator() {
   const cardRef = useRef<HTMLElement>(null);
   const contactHeadingSynced = useRef(false);
   const resultHeadingSynced = useRef(false);
+  /** Skip staff finalize when closing the dialog because "Add …" was chosen. */
+  const skipMinimumFinalizeRef = useRef(false);
+  /** One finalize POST per estimateId (Keep + onOpenChange can both fire). */
+  const finalizedEstimateIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     // Drop any leftover draft from the previous persistence behavior.
@@ -99,8 +105,15 @@ export function BallparkEstimator() {
     }
   }, [phase, result]);
 
-  async function submit(contactValues: ContactFormOutput, token: string) {
-    setPhase("submitting");
+  async function submit(
+    contactValues: ContactFormOutput,
+    token: string,
+    options: { confirmSelection?: boolean; quiet?: boolean } = {},
+  ) {
+    const stayOnResult = Boolean(options.quiet && phase === "result" && result);
+    if (!stayOnResult) {
+      setPhase("submitting");
+    }
     setErrorMessage(null);
     setFieldErrors({});
 
@@ -121,6 +134,7 @@ export function BallparkEstimator() {
             notes: contactValues.notes || undefined,
           },
           project,
+          ...(options.confirmSelection ? { confirmSelection: true } : {}),
         }),
       });
 
@@ -131,10 +145,29 @@ export function BallparkEstimator() {
 
       setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
+      setPendingConfirm(false);
 
       if (res.ok && payload.status === "ok") {
+        if (!options.confirmSelection) {
+          finalizedEstimateIdRef.current = null;
+        } else {
+          finalizedEstimateIdRef.current = payload.estimateId;
+        }
         setResult(payload);
         setPhase("result");
+        return;
+      }
+
+      if (stayOnResult) {
+        // Finalize failed; allow another Keep/confirm after a fresh challenge.
+        finalizedEstimateIdRef.current = null;
+        setPendingConfirm(true);
+        setPhase("contact");
+        setErrorMessage(
+          res.status === 429
+            ? "Too many tries in a short time. Please wait a minute and try again."
+            : "Please complete verification so we can save your ballpark for the team.",
+        );
         return;
       }
 
@@ -170,11 +203,32 @@ export function BallparkEstimator() {
     } catch {
       setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
+      setPendingConfirm(false);
+      if (stayOnResult) {
+        finalizedEstimateIdRef.current = null;
+        setPendingConfirm(true);
+        setPhase("contact");
+        setErrorMessage("Please complete verification so we can save your ballpark for the team.");
+        return;
+      }
       setErrorMessage(
         `Something went wrong on our end. Call ${PHONE_DISPLAY} and we'll help right away.`,
       );
       setPhase("error");
     }
+  }
+
+  function requestMinimumFinalize() {
+    if (!contact || !result) return;
+    if (finalizedEstimateIdRef.current === result.estimateId) return;
+    finalizedEstimateIdRef.current = result.estimateId;
+    if (turnstileToken) {
+      void submit(contact, turnstileToken, { confirmSelection: true, quiet: true });
+      return;
+    }
+    setPendingConfirm(true);
+    setPhase("contact");
+    setErrorMessage("Please complete verification so we can save your ballpark for the team.");
   }
 
   function handleContactSubmit(values: ContactFormOutput) {
@@ -183,7 +237,9 @@ export function BallparkEstimator() {
       setErrorMessage("Please complete the human verification challenge.");
       return;
     }
-    void submit(values, turnstileToken);
+    void submit(values, turnstileToken, {
+      confirmSelection: pendingConfirm || undefined,
+    });
   }
 
   function handleProjectComplete() {
@@ -200,6 +256,8 @@ export function BallparkEstimator() {
   }
 
   function handleAddService(service: ServiceId) {
+    skipMinimumFinalizeRef.current = true;
+    setPendingConfirm(false);
     const nextServices = draft.services.includes(service)
       ? draft.services
       : [...draft.services, service];
@@ -207,6 +265,19 @@ export function BallparkEstimator() {
     setItem(FIRST_ITEM_BY_SERVICE[service]);
     setPhase("project");
     setMinimumOpen(false);
+  }
+
+  function handleMinimumOpenChange(open: boolean) {
+    if (!open && minimumOpen && !skipMinimumFinalizeRef.current) {
+      requestMinimumFinalize();
+    }
+    skipMinimumFinalizeRef.current = false;
+    setMinimumOpen(open);
+  }
+
+  function handleKeepMinimum() {
+    setMinimumOpen(false);
+    requestMinimumFinalize();
   }
 
   const enabledCount = enabledQuestions(draft.services).length;
@@ -290,9 +361,9 @@ export function BallparkEstimator() {
               result={result}
               summary={buildProjectSummary(draft)}
               minimumOpen={minimumOpen}
-              onMinimumOpenChange={setMinimumOpen}
+              onMinimumOpenChange={handleMinimumOpenChange}
               onAddService={handleAddService}
-              onKeepMinimum={() => setMinimumOpen(false)}
+              onKeepMinimum={handleKeepMinimum}
               onEdit={() => {
                 setItem("services");
                 setPhase("project");

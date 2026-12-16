@@ -1,12 +1,12 @@
 "use client";
 
-import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { ctaPrimaryClassName } from "@/lib/cta";
+import { isPlausibleUsPhone } from "@/lib/us-phone";
 import {
   Form,
   FormControl,
@@ -53,11 +53,8 @@ const formSchema = z.object({
     .string({
       error: (issue) => (issue.input === undefined ? "Phone is required." : undefined),
     })
-    .refine(
-      (val) => isValidPhoneNumber(val, { defaultCountry: "US" }),
-      "Please provide a valid phone number.",
-    )
-    .transform((val) => parsePhoneNumber(val, { defaultCountry: "US" }).number.toString()),
+    .trim()
+    .refine((val) => isPlausibleUsPhone(val), "Please provide a valid phone number."),
   serviceType: z.enum(PROJECT_TYPES, {
     error: (issue) =>
       issue.input === undefined
@@ -82,7 +79,7 @@ export function ContactForm(props: ContactFormProps) {
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [turnstileHint, setTurnstileHint] = useState<string | null>(null);
 
-  // Resolvers v6: Input vs Output (phone transform) need the 3-type useForm form.
+  // Resolvers v6: Input vs Output (serviceType enum) need the 3-type useForm form.
   const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {

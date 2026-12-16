@@ -29,7 +29,7 @@ export type EstimatorFlow = {
 
 export type EstimatorEvent =
   | { type: "GOTO_PROJECT" }
-  | { type: "GOTO_CONTACT"; confirmSelection?: boolean; clearErrorFocus?: boolean }
+  | { type: "GOTO_CONTACT"; confirmSelection?: boolean }
   | { type: "SUBMIT_START"; intent: SubmitIntent; quiet?: boolean }
   | {
       type: "SUBMIT_OK";

@@ -9,6 +9,7 @@ import { loadPricingConfig, type PricingConfigEnv } from "@/server/ballpark/pric
 import { toPublicResult } from "@/server/ballpark/public-result";
 import { sendLeadEmail, type LeadEmailEnv } from "@/server/lead-email";
 import { gateTurnstile, type TurnstileGateEnv } from "@/server/turnstile-gate";
+import { normalizeUsPhoneE164 } from "@/server/us-phone.server";
 
 export type RateLimitBinding = {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -49,6 +50,11 @@ export async function handleEstimateRequest(
     fetchImpl?: typeof fetch;
     /** Skip rate limiting (unit tests). */
     skipRateLimit?: boolean;
+    /**
+     * Run lead email off the response path (e.g. `ctx.waitUntil`).
+     * When omitted, email is awaited — same failure logging, still 200 on mail errors.
+     */
+    background?: (promise: Promise<unknown>) => void;
   } = {},
 ): Promise<EstimateHandlerResult> {
   const ip = options.remoteip?.trim() || "unknown";
@@ -105,40 +111,63 @@ export async function handleEstimateRequest(
     };
   }
 
+  const phoneE164 = normalizeUsPhoneE164(parsed.data.contact.phone);
+  if (!phoneE164) {
+    return {
+      status: 400,
+      body: {
+        error: "invalid_request",
+        fieldErrors: { "contact.phone": "Enter a valid US phone number." },
+      },
+    };
+  }
+
+  const request = {
+    ...parsed.data,
+    contact: { ...parsed.data.contact, phone: phoneE164 },
+  };
+
   const cfg = loadPricingConfig(env);
   if (!cfg) {
     return { status: 503, body: { error: "pricing_unavailable" } };
   }
 
-  const computation = computeBallpark(parsed.data.project, cfg);
-  const publicResult = toPublicResult(parsed.data.leadId, computation);
+  const computation = computeBallpark(request.project, cfg);
+  const publicResult = toPublicResult(request.leadId, computation);
 
   // Under-minimum opens the upsell dialog; wait until the customer keeps that
   // ballpark (confirmSelection) or resubmits above the minimum.
   const shouldNotifyStaff =
-    !computation.minimumApplied || parsed.data.confirmSelection === true;
+    !computation.minimumApplied || request.confirmSelection === true;
 
   if (shouldNotifyStaff) {
-    const mail = await sendLeadEmail(
+    const leadIdForLog = request.leadId;
+    const mailPromise = sendLeadEmail(
       {
         source: "ballpark-estimate",
-        name: parsed.data.contact.name,
-        email: parsed.data.contact.email,
-        leadId: parsed.data.leadId,
-        textBody: formatBallparkLeadEmailBody(parsed.data, computation),
+        name: request.contact.name,
+        email: request.contact.email,
+        leadId: leadIdForLog,
+        textBody: formatBallparkLeadEmailBody(request, computation),
         subjectSuffix: buildLeadSubjectSuffix(computation),
       },
       env,
-    );
+    ).then((mail) => {
+      if (!mail.ok && !mail.dryRun) {
+        console.error("[estimate] lead email failed after pricing", mail.reason, {
+          leadId: leadIdForLog,
+        });
+      }
+    });
 
-    if (!mail.ok && !mail.dryRun) {
-      console.error("[estimate] lead email failed after pricing", mail.reason, {
-        leadId: parsed.data.leadId,
-      });
+    if (options.background) {
+      options.background(mailPromise);
+    } else {
+      await mailPromise;
     }
   } else {
     console.info("[estimate] deferred lead email — project minimum upsell open", {
-      leadId: parsed.data.leadId,
+      leadId: request.leadId,
     });
   }
 

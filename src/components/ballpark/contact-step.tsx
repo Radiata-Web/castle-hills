@@ -3,7 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ type ContactStepProps = {
   onSubmit: (values: ContactFormOutput) => void;
 };
 
-export function ContactStep({
+export const ContactStep = memo(function ContactStep({
   defaultValues,
   honeypot,
   onHoneypotChange,
@@ -226,4 +226,4 @@ export function ContactStep({
       </Form>
     </div>
   );
-}
+});

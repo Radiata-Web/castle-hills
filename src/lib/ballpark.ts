@@ -1,7 +1,9 @@
 /** Shared ballpark-estimate types and schemas (client-safe — no rates). */
 
-import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { z } from "zod";
+import { isPlausibleUsPhone } from "@/lib/us-phone";
+
+export { isPlausibleUsPhone } from "@/lib/us-phone";
 
 export const BALLPARK_DISCLAIMER =
   "This is a non-binding ballpark estimate for planning only. It is not a quote, bid, or contract. Final pricing requires a consultation with Castle Hills Stain & Restoration.";
@@ -60,10 +62,10 @@ export const contactSchema = z.strictObject({
     .max(LIMITS.email.max, { error: "Enter a valid email." }),
   phone: z
     .string()
-    .refine((val) => isValidPhoneNumber(val, { defaultCountry: "US" }), {
+    .trim()
+    .refine((val) => isPlausibleUsPhone(val), {
       error: "Enter a valid US phone number.",
-    })
-    .transform((val) => parsePhoneNumber(val, { defaultCountry: "US" }).number.toString()),
+    }),
   zip: z.string().regex(/^\d{5}$/, { error: "Enter a 5-digit ZIP code." }),
   notes: z
     .string()

@@ -20,7 +20,7 @@ type WorkerEnv = EstimateHandlerEnv & {
   LEAD_TO_EMAIL?: string;
   LEAD_FROM_EMAIL?: string;
   LEAD_EMAIL?: SendEmailBinding;
-  BALLPARK_PRICING_JSON?: string;
+  BALLPARK_PRICING_JSON?: string | Record<string, unknown>;
   ESTIMATE_LIMITER?: RateLimitBinding;
 };
 

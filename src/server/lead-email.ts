@@ -2,7 +2,8 @@
  * Lean lead notification via Cloudflare Email Service:
  * Worker `send_email` binding → Verified Destination Address (free on Workers Free).
  *
- * No Resend / third-party SMTP. Preview without a binding or with a placeholder
+ * No Resend / third-party SMTP. `LEAD_TO_EMAIL` / `LEAD_FROM_EMAIL` are Worker
+ * secrets (not wrangler vars). Preview without a binding or with a placeholder
  * `LEAD_TO_EMAIL` → log + skip (dry-run).
  */
 

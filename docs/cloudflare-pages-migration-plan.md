@@ -78,7 +78,7 @@ Sends to verified destinations are **free** on Workers Free (including when only
 | Company inbox   | Ryan                                     | Add that address as a **Verified Destination** in CF Email Routing (verify via the email CF sends). |
 | Worker outbound | `send_email` binding (`LEAD_EMAIL`)      | `env.LEAD_EMAIL.send({ to, from, subject, text })` — `to` must be that verified destination.        |
 | From address    | Onboarded Email Service / Routing domain | e.g. `noreply@chstainandrestoration.com` (must belong to the CF-onboarded domain).                  |
-| Runtime vars    | Worker                                   | `LEAD_TO_EMAIL` = verified destination; `LEAD_FROM_EMAIL` = domain address above.                   |
+| Runtime secrets | Worker                                   | `LEAD_TO_EMAIL` = verified destination; `LEAD_FROM_EMAIL` = domain address above (`wrangler secret put`). |
 
 **MX / Porkbun (honest):** Enabling Email Routing on the domain **requires Cloudflare MX** (exclusive). Existing Porkbun (or other) MX records must be **removed** for Routing to enable — Porkbun forwarding for `@chstainandrestoration.com` stops. Replace it with CF Routing rules (e.g. `leads@…` → same verified destination inbox). Porkbun stays the **registrar** only. Do not run Porkbun MX and Cloudflare MX together.
 
@@ -127,7 +127,7 @@ Still open before cutover:
 ### Phase C — Cutover
 
 1. Attach custom domain on the Worker; lower DNS TTLs ahead of time.
-2. Set Worker secrets / vars (Turnstile, `LEAD_TO_EMAIL` verified destination, `LEAD_FROM_EMAIL`; image CDN already public).
+2. Set Worker secrets (Turnstile, `LEAD_TO_EMAIL` verified destination, `LEAD_FROM_EMAIL`; image CDN already public).
 3. Flip DNS apex/`www` to Cloudflare Worker.
 4. Verify: homepage SSR, redirects 16/16, CDN images, Turnstile challenge, ballpark POST (stub until pricing), contact lead email.
 5. Disable Netlify production deploys (keep project as rollback artifact for a short window).
@@ -211,8 +211,8 @@ Shared implementation: `src/server/estimate.ts`. Edge entry: `cloudflare/functio
 | `VITE_TURNSTILE_SITE_KEY` | Build / public                | Widget                                                      |
 | `TURNSTILE_SECRET`        | Worker secret                 | Canonical siteverify secret                                 |
 | `TURNSTILE_HOSTNAMES`     | Worker var                    | Comma-separated frontend hostnames for siteverify           |
-| `LEAD_TO_EMAIL`           | Worker var                    | Cloudflare **Verified Destination Address** (company inbox) |
-| `LEAD_FROM_EMAIL`         | Worker var                    | Address on the Email Routing–onboarded domain               |
+| `LEAD_TO_EMAIL`           | Worker secret                 | Cloudflare **Verified Destination Address** (company inbox) |
+| `LEAD_FROM_EMAIL`         | Worker secret                 | Address on the Email Routing–onboarded domain               |
 | `LEAD_EMAIL`              | Wrangler `send_email` binding | Free send to verified destinations                          |
 | `VITE_IMAGE_CDN_BASE`     | Build                         | Existing R2 CDN                                             |
 | `VITE_IMAGE_CDN_FORCE`    | Optional                      | Local CDN testing                                           |

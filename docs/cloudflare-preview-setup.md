@@ -56,7 +56,7 @@ No `CLOUDFLARE_API_TOKEN` / account credentials are available in Cursor secrets 
    - **Preview builds:** on for non-`main` → `npx wrangler preview`
    - **Build command:** `pnpm install --frozen-lockfile && pnpm run build`
 4. Keep apex/`www` on Netlify until cutover. `preview.` stays a Preview host (Access).
-5. Secrets/vars: `TURNSTILE_SECRET`, `BALLPARK_PRICING_JSON`, lead emails; Preview vars already drafted under `previews` in `wrangler.jsonc`.
+5. Secrets: `TURNSTILE_SECRET`, `BALLPARK_PRICING_JSON`, `LEAD_TO_EMAIL`, `LEAD_FROM_EMAIL` (Active via `wrangler secret put`; Preview via `wrangler preview base-config secret put` / `wrangler preview secret put --name <preview>`). Public vars (`VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`) stay in `wrangler.jsonc`.
 
 ### Option B — API token + GitHub Action fallback
 

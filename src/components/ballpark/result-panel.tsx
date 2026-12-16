@@ -5,7 +5,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   BALLPARK_DISCLAIMER,
-  formatRange,
   formatUsd,
   type EstimateSuccess,
   type ServiceId,
@@ -173,8 +172,4 @@ export function ResultPanel({
       ) : null}
     </div>
   );
-}
-
-export function formatRangeLive(low: number, high: number): string {
-  return formatRange(low, high);
 }

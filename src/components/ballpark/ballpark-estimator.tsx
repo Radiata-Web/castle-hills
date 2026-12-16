@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { memo, useEffect, useReducer, useRef, useState } from "react";
 import { ContactStep, type ContactFormOutput } from "@/components/ballpark/contact-step";
 import {
   EMPTY_DRAFT,
@@ -36,6 +36,85 @@ function newLeadId(): string {
   return "00000000-0000-4000-8000-000000000000";
 }
 
+type ContactAndTurnstileProps = {
+  contact: ContactFormOutput | null;
+  honeypot: string;
+  onHoneypotChange: (value: string) => void;
+  submitting: boolean;
+  turnstileToken: string | null;
+  turnstileReset: number;
+  turnstileHint: string | null;
+  errorMessage: string | null;
+  fieldErrors: Record<string, string>;
+  contactVisible: boolean;
+  progressCurrent: number;
+  progressTotal: number;
+  onToken: (token: string | null) => void;
+  onWidgetError: (message: string) => void;
+  onBack: () => void;
+  onSubmit: (values: ContactFormOutput) => void;
+};
+
+/** Isolated from draft/questionnaire state so hidden contact doesn't re-render on every keystroke. */
+const ContactAndTurnstile = memo(function ContactAndTurnstile({
+  contact,
+  honeypot,
+  onHoneypotChange,
+  submitting,
+  turnstileToken,
+  turnstileReset,
+  turnstileHint,
+  errorMessage,
+  fieldErrors,
+  contactVisible,
+  progressCurrent,
+  progressTotal,
+  onToken,
+  onWidgetError,
+  onBack,
+  onSubmit,
+}: ContactAndTurnstileProps) {
+  return (
+    <div className={contactVisible ? "space-y-4" : "hidden"}>
+      <ProgressBar current={progressCurrent} total={progressTotal} />
+      {errorMessage ? (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      ) : null}
+      {Object.keys(fieldErrors).length > 0 ? (
+        <Alert variant="destructive">
+          <AlertDescription>{Object.values(fieldErrors).join(" ")}</AlertDescription>
+        </Alert>
+      ) : null}
+      <ContactStep
+        defaultValues={contact ?? undefined}
+        honeypot={honeypot}
+        onHoneypotChange={onHoneypotChange}
+        submitting={submitting}
+        canSubmit={Boolean(turnstileToken)}
+        verificationSlot={
+          <>
+            <TurnstileField
+              action={TURNSTILE_ACTIONS.ballparkEstimate}
+              resetSignal={turnstileReset}
+              onToken={onToken}
+              onWidgetError={onWidgetError}
+            />
+            {turnstileHint ? (
+              <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                {turnstileHint}
+              </p>
+            ) : null}
+          </>
+        }
+        onBack={onBack}
+        onSubmit={onSubmit}
+      />
+    </div>
+  );
+});
+
 export function BallparkEstimator() {
   const [flow, dispatch] = useReducer(estimatorReducer, INITIAL_FLOW);
   const [draft, setDraft] = useState<BallparkDraft>(EMPTY_DRAFT);
@@ -58,8 +137,24 @@ export function BallparkEstimator() {
   const skipUpsellDismissRef = useRef(false);
   /** Keep + onOpenChange can both fire; only one confirm POST. */
   const confirmStartedRef = useRef(false);
+  /** Quiet confirm waiting for a fresh Turnstile token after reset. */
+  const pendingConfirmRef = useRef(false);
   const flowRef = useRef(flow);
   flowRef.current = flow;
+  const contactRef = useRef(contact);
+  contactRef.current = contact;
+  const turnstileTokenRef = useRef(turnstileToken);
+  turnstileTokenRef.current = turnstileToken;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const submitRef = useRef<
+    (
+      contactValues: ContactFormOutput,
+      token: string,
+      intent: "estimate" | "confirm",
+    ) => Promise<void>
+  >(async () => {});
 
   useEffect(() => {
     try {
@@ -91,28 +186,55 @@ export function BallparkEstimator() {
       resultHeadingSynced.current = true;
       const el = cardRef.current?.querySelector<HTMLElement>("h2");
       el?.focus();
-      if (result.notices.some((n) => n.code === "project_minimum") && !flow.staffNotified) {
-        const timer = window.setTimeout(() => dispatch({ type: "OPEN_UPSELL" }), 400);
-        return () => window.clearTimeout(timer);
-      }
     }
     if (flow.phase !== "result") {
       resultHeadingSynced.current = false;
     }
-  }, [flow.phase, flow.staffNotified, result]);
+  }, [flow.phase, result]);
+
+  // Under-min upsell: wait for a fresh Turnstile token before opening (tokens are single-use).
+  useEffect(() => {
+    if (
+      flow.phase !== "result" ||
+      flow.staffNotified ||
+      flow.upsell !== "none" ||
+      flow.confirmSelection ||
+      !result ||
+      !turnstileToken ||
+      !result.notices.some((n) => n.code === "project_minimum")
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => dispatch({ type: "OPEN_UPSELL" }), 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    flow.phase,
+    flow.staffNotified,
+    flow.upsell,
+    flow.confirmSelection,
+    result,
+    turnstileToken,
+  ]);
+
+  // Keep/dismiss confirm that started before the widget reminted a token.
+  useEffect(() => {
+    if (!pendingConfirmRef.current || !turnstileToken || !contactRef.current) return;
+    pendingConfirmRef.current = false;
+    void submitRef.current(contactRef.current, turnstileToken, "confirm");
+  }, [turnstileToken]);
 
   async function submit(
     contactValues: ContactFormOutput,
     token: string,
     intent: "estimate" | "confirm",
   ) {
-    const quiet = intent === "confirm" && flow.phase === "result" && result != null;
+    const quiet = intent === "confirm" && flowRef.current.phase === "result" && result != null;
     dispatch({ type: "SUBMIT_START", intent, quiet });
     setErrorMessage(null);
     setFieldErrors({});
 
     try {
-      const project = draftToProject(draft);
+      const project = draftToProject(draftRef.current);
       const res = await fetch("/api/v1/estimate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -143,6 +265,7 @@ export function BallparkEstimator() {
       if (res.ok && payload.status === "ok") {
         const underMinimum = payload.notices.some((n) => n.code === "project_minimum");
         confirmStartedRef.current = false;
+        pendingConfirmRef.current = false;
         setResult(payload);
         dispatch({ type: "SUBMIT_OK", underMinimum, intent });
         return;
@@ -150,6 +273,7 @@ export function BallparkEstimator() {
 
       if (intent === "confirm") {
         confirmStartedRef.current = false;
+        pendingConfirmRef.current = false;
         dispatch({ type: "SUBMIT_FAIL", recovery: "contact", intent });
         setErrorMessage(
           res.status === 429
@@ -199,6 +323,7 @@ export function BallparkEstimator() {
       setTurnstileReset((n) => n + 1);
       if (intent === "confirm") {
         confirmStartedRef.current = false;
+        pendingConfirmRef.current = false;
         dispatch({ type: "SUBMIT_FAIL", recovery: "contact", intent });
         setErrorMessage("Please complete verification so we can save your ballpark for the team.");
         return;
@@ -209,38 +334,47 @@ export function BallparkEstimator() {
       dispatch({ type: "SUBMIT_FAIL", recovery: "error", intent });
     }
   }
+  submitRef.current = submit;
 
   function beginConfirm() {
     const current = flowRef.current;
-    if (!contact || current.staffNotified || confirmStartedRef.current) return;
+    if (!contactRef.current || current.staffNotified || confirmStartedRef.current) return;
     if (current.upsell !== "open") return;
     confirmStartedRef.current = true;
     dispatch({ type: "KEEP_OR_DISMISS_UPSELL" });
-    if (turnstileToken) {
-      void submit(contact, turnstileToken, "confirm");
+    const token = turnstileTokenRef.current;
+    if (token) {
+      void submitRef.current(contactRef.current, token, "confirm");
       return;
     }
-    dispatch({ type: "GOTO_CONTACT", confirmSelection: true });
-    setErrorMessage("Please complete verification so we can save your ballpark for the team.");
+    // Token still reminting after the estimate POST — wait instead of bouncing to contact.
+    pendingConfirmRef.current = true;
+    dispatch({ type: "SUBMIT_START", intent: "confirm", quiet: true });
   }
 
   function handleContactSubmit(values: ContactFormOutput) {
     setContact(values);
-    if (!turnstileToken) {
+    const token = turnstileTokenRef.current;
+    if (!token) {
       setErrorMessage("Please complete the human verification challenge.");
       return;
     }
-    void submit(values, turnstileToken, flow.confirmSelection ? "confirm" : "estimate");
+    void submitRef.current(
+      values,
+      token,
+      flowRef.current.confirmSelection ? "confirm" : "estimate",
+    );
   }
 
   function handleProjectComplete() {
-    if (contact) {
-      if (!turnstileToken) {
+    if (contactRef.current) {
+      const token = turnstileTokenRef.current;
+      if (!token) {
         dispatch({ type: "GOTO_CONTACT" });
         setErrorMessage("Please complete the human verification challenge.");
         return;
       }
-      void submit(contact, turnstileToken, "estimate");
+      void submitRef.current(contactRef.current, token, "estimate");
       return;
     }
     dispatch({ type: "GOTO_CONTACT" });
@@ -249,6 +383,7 @@ export function BallparkEstimator() {
   function handleAddService(service: ServiceId) {
     skipUpsellDismissRef.current = true;
     confirmStartedRef.current = false;
+    pendingConfirmRef.current = false;
     const nextServices = draft.services.includes(service)
       ? draft.services
       : [...draft.services, service];
@@ -267,6 +402,31 @@ export function BallparkEstimator() {
   function handleKeepMinimum() {
     beginConfirm();
   }
+
+  const contactBackRef = useRef(() => {});
+  contactBackRef.current = () => {
+    confirmStartedRef.current = false;
+    pendingConfirmRef.current = false;
+    const enabled = enabledQuestions(draftRef.current.services);
+    setItem(enabled[enabled.length - 1]?.name ?? "services");
+    dispatch({ type: "GOTO_PROJECT" });
+  };
+  const onContactBack = useRef(() => contactBackRef.current()).current;
+
+  const handleContactSubmitRef = useRef(handleContactSubmit);
+  handleContactSubmitRef.current = handleContactSubmit;
+  const onContactSubmit = useRef((values: ContactFormOutput) => {
+    handleContactSubmitRef.current(values);
+  }).current;
+
+  const onTurnstileToken = useRef((token: string | null) => {
+    setTurnstileToken(token);
+    if (token) setTurnstileHint(null);
+  }).current;
+
+  const onTurnstileError = useRef((message: string) => {
+    setTurnstileHint(message);
+  }).current;
 
   const enabledCount = enabledQuestions(draft.services).length;
   const contactProgressCurrent = enabledCount + 1;
@@ -295,51 +455,26 @@ export function BallparkEstimator() {
           ) : null}
 
           {flow.contactMounted ? (
-            <div className={contactVisible ? "space-y-4" : "hidden"}>
-              <ProgressBar current={contactProgressCurrent} total={contactProgressTotal} />
-              {errorMessage ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{errorMessage}</AlertDescription>
-                </Alert>
-              ) : null}
-              {Object.keys(fieldErrors).length > 0 ? (
-                <Alert variant="destructive">
-                  <AlertDescription>{Object.values(fieldErrors).join(" ")}</AlertDescription>
-                </Alert>
-              ) : null}
-              <ContactStep
-                defaultValues={contact ?? undefined}
-                honeypot={honeypot}
-                onHoneypotChange={setHoneypot}
-                submitting={submitting}
-                canSubmit={Boolean(turnstileToken)}
-                verificationSlot={
-                  <>
-                    <TurnstileField
-                      action={TURNSTILE_ACTIONS.ballparkEstimate}
-                      resetSignal={turnstileReset}
-                      onToken={(token) => {
-                        setTurnstileToken(token);
-                        if (token) setTurnstileHint(null);
-                      }}
-                      onWidgetError={setTurnstileHint}
-                    />
-                    {turnstileHint ? (
-                      <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-                        {turnstileHint}
-                      </p>
-                    ) : null}
-                  </>
-                }
-                onBack={() => {
-                  confirmStartedRef.current = false;
-                  const enabled = enabledQuestions(draft.services);
-                  setItem(enabled[enabled.length - 1]?.name ?? "services");
-                  dispatch({ type: "GOTO_PROJECT" });
-                }}
-                onSubmit={handleContactSubmit}
-              />
-            </div>
+            <ContactAndTurnstile
+              contact={contact}
+              honeypot={honeypot}
+              onHoneypotChange={setHoneypot}
+              submitting={submitting}
+              turnstileToken={turnstileToken}
+              turnstileReset={turnstileReset}
+              turnstileHint={turnstileHint}
+              errorMessage={
+                contactVisible || flow.upsell === "confirming" ? errorMessage : null
+              }
+              fieldErrors={contactVisible ? fieldErrors : {}}
+              contactVisible={contactVisible}
+              progressCurrent={contactProgressCurrent}
+              progressTotal={contactProgressTotal}
+              onToken={onTurnstileToken}
+              onWidgetError={onTurnstileError}
+              onBack={onContactBack}
+              onSubmit={onContactSubmit}
+            />
           ) : null}
 
           {flow.phase === "result" && result ? (
@@ -352,6 +487,7 @@ export function BallparkEstimator() {
               onKeepMinimum={handleKeepMinimum}
               onEdit={() => {
                 confirmStartedRef.current = false;
+                pendingConfirmRef.current = false;
                 setItem("services");
                 dispatch({ type: "GOTO_PROJECT" });
               }}

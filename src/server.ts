@@ -3,7 +3,7 @@
  * Hono handles `/api/v1/*`; everything else falls through to TanStack Start SSR.
  */
 import handler from "@tanstack/react-start/server-entry";
-import { Hono } from "hono";
+import { Hono, type ExecutionContext } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { handleContactRequest, type ContactRequestBody } from "@/server/contact";
 import {
@@ -85,6 +85,7 @@ api.post(
     try {
       const result = await handleEstimateRequest(body, c.env, {
         remoteip: clientIp(c),
+        background: (p) => c.executionCtx.waitUntil(p),
       });
       return jsonResponse(result.body, result.status, result.headers);
     } catch (err) {
@@ -104,10 +105,10 @@ api.all("/api/v1/estimate", () =>
 api.notFound(() => jsonResponse({ error: "not_found" }, 404));
 
 export default {
-  async fetch(request: Request, env: WorkerEnv, _ctx: unknown): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
-      return api.fetch(request, env);
+      return api.fetch(request, env, ctx);
     }
     return handler.fetch(request);
   },

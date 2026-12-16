@@ -114,12 +114,17 @@ describe("projectSchema", () => {
 });
 
 describe("contactSchema", () => {
-  it("normalises US phones to E.164", () => {
+  it("accepts formatted US phones (client-light; server normalizes E.164)", () => {
     const result = contactSchema.safeParse(baseContact);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.phone).toBe("+12145550123");
+      expect(result.data.phone).toBe("(214) 555-0123");
     }
+  });
+
+  it("rejects clearly non-US phone shapes", () => {
+    expect(contactSchema.safeParse({ ...baseContact, phone: "123" }).success).toBe(false);
+    expect(contactSchema.safeParse({ ...baseContact, phone: "0123456789" }).success).toBe(false);
   });
 
   it("rejects invalid ZIP codes", () => {

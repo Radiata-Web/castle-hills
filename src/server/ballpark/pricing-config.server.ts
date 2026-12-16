@@ -30,18 +30,45 @@ export const pricingConfigSchema = z.strictObject({
 export type PricingConfig = z.infer<typeof pricingConfigSchema>;
 
 export type PricingConfigEnv = {
-  BALLPARK_PRICING_JSON?: string;
+  /**
+   * Worker secret (`secret_text`) is a JSON string. Dashboard / API `json`
+   * bindings inject an already-parsed object — accept both.
+   */
+  BALLPARK_PRICING_JSON?: string | PricingConfig | Record<string, unknown>;
 };
 
 let cachedRaw: string | undefined;
 let cachedConfig: PricingConfig | undefined;
 
 /**
+ * Normalize the binding to a stable cache key + parse input.
+ * `json` bindings are objects; calling `.trim()` on them throws TypeError
+ * (Worker 500 → generic ballpark error UI).
+ */
+function pricingBindingToRaw(
+  value: PricingConfigEnv["BALLPARK_PRICING_JSON"],
+): string | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
  * Parse and memoize pricing config for this isolate.
  * Returns null when the secret is missing or invalid.
  */
 export function loadPricingConfig(env: PricingConfigEnv): PricingConfig | null {
-  const raw = env.BALLPARK_PRICING_JSON?.trim();
+  const raw = pricingBindingToRaw(env.BALLPARK_PRICING_JSON);
   if (!raw) return null;
 
   if (cachedConfig && cachedRaw === raw) return cachedConfig;

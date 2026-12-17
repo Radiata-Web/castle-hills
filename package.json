@@ -7,7 +7,7 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "deploy": "cf deploy",
+    "deploy": "cf deploy --force",
     "deploy:preview": "cf previews deploy",
     "cf-typegen": "cf workers types",
     "types": "tsc --noEmit",

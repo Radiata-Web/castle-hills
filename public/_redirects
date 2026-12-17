@@ -1,6 +1,11 @@
-# Cloudflare Pages / Workers Static Assets redirect checklist.
-# Port from netlify.toml when cutting over (Phase B/C).
+# Cloudflare Pages / Workers Static Assets redirects (prod cutover).
 # Syntax: https://developers.cloudflare.com/workers/static-assets/redirects/
+
+# Junk / mangled paths → 410
+/$ /gone.html 410
+/& /gone.html 410
+/%24 /gone.html 410
+/%26 /gone.html 410
 
 /contact /contact-us 301
 /luxury-finishes-coatings /painting 301

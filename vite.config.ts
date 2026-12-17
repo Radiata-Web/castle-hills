@@ -1,10 +1,17 @@
 import path from "node:path";
-import netlify from "@netlify/vite-plugin-tanstack-start";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
+/**
+ * Cloudflare Workers host (TanStack Start + Workers Static Assets).
+ * Netlify plugin intentionally removed — public production stays on Netlify
+ * via `main` until Ryan authorizes cutover. Non-main deploys use
+ * `cf previews deploy` (Worker Previews), not Active. Config: cloudflare.config.ts
+ * (Vite plugin v2 — no configPath / wrangler.jsonc).
+ */
 export default defineConfig({
   fmt: {
     // TanStack regenerates this on build/dev; keep oxfmt off it.
@@ -28,19 +35,15 @@ export default defineConfig({
   worker: {
     format: "es",
   },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+  },
   plugins: lazyPlugins(() => [
+    // Cloudflare's workerd runner breaks Node unit tests (`module is not defined`).
+    ...(process.env.VITEST ? [] : [cloudflare({ viteEnvironment: { name: "ssr" } })]),
     tanstackStart(),
     viteReact(),
     tailwindcss(),
-    // Keep Netlify redirects/forms/SSR; this site does not use Edge
-    // Functions. The local Deno edge emulator crashes under Deno 2.9+
-    // (`deno eval --allow-scripts`) and is unused here.
-    netlify({
-      dev: {
-        edgeFunctions: {
-          enabled: false,
-        },
-      },
-    }),
   ]),
 });

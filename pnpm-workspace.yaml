@@ -1,23 +1,41 @@
 allowBuilds:
   esbuild: true
   sharp: true
+  workerd: true
 # Transitive security patches. Selectors pin the current major so we don't
-# float nanoid 3 → 6 or js-yaml 4 → 5.
+# float nanoid 3 → 6 or js-yaml 4 → 5. Keep hono on 4.x (server uses Hono
+# APIs; hono 5 is a separate major).
 overrides:
   sharp: "^0.35.3"
-  hono: "^4.12.34"
-  js-yaml@4: "4.3.1"
+  hono: "^4.13.27"
+  "@hono/node-server": "^2.1.6"
+  js-yaml@4: "4.3.2"
   nanoid@3: "3.3.18"
-  vite@*: "catalog:"
-  # Keep Vitest locked to the Vite+ 1.4.0 bundled runner
+  cross-spawn@7: "7.1.1"
+  semver@6: "6.3.2"
+  semver@7: "7.8.6"
+  ws@8: "8.23.1"
+  # Keep Vitest locked to the Vite+ bundled runner
   # (https://viteplus.dev/guide/upgrade-project).
+  vite@*: "catalog:"
   vitest@*: "catalog:"
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
-  vitest: 5.0.5
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
+  vite-plus: 1.11.0
+  vitest: 5.1.2
 peerDependencyRules:
   allowAny:
     - vite
   allowedVersions:
     vite: "*"
+minimumReleaseAgeExclude:
+  - "@voidzero-dev/vite-plus-core@8.4.4000"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.11.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.11.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.11.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.11.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.11.0"
+  - vite-plus@1.11.0

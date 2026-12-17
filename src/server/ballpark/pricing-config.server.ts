@@ -1,6 +1,6 @@
 /**
- * Ballpark pricing config loader. Rates live only in Worker secret
- * `BALLPARK_PRICING_JSON` — never in source or the client bundle.
+ * Ballpark pricing config loader. Rates live in the Worker dashboard JSON
+ * binding `BALLPARK_PRICING_JSON` (object) — never in source or the client bundle.
  */
 
 import { z } from "zod";
@@ -31,8 +31,8 @@ export type PricingConfig = z.infer<typeof pricingConfigSchema>;
 
 export type PricingConfigEnv = {
   /**
-   * Worker secret (`secret_text`) is a JSON string. Dashboard / API `json`
-   * bindings inject an already-parsed object — accept both.
+   * Dashboard / API `json` binding injects an already-parsed object.
+   * A JSON string (e.g. tests / legacy secret_text) is also accepted.
    */
   BALLPARK_PRICING_JSON?: string | PricingConfig | Record<string, unknown>;
 };
@@ -65,7 +65,7 @@ function pricingBindingToRaw(
 
 /**
  * Parse and memoize pricing config for this isolate.
- * Returns null when the secret is missing or invalid.
+ * Returns null when the binding is missing or invalid.
  */
 export function loadPricingConfig(env: PricingConfigEnv): PricingConfig | null {
   const raw = pricingBindingToRaw(env.BALLPARK_PRICING_JSON);

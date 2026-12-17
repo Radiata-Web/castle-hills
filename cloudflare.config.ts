@@ -1,27 +1,46 @@
 /**
  * Cloudflare Workers Static Assets — Worker `castle-hills`.
- * Netlify remains the public production site on main until cutover.
- * Do not attach apex/www here yet. Never create `castle-hills-preview`.
+ * Never create `castle-hills-preview`.
  *
  * Hosting model:
- * - `cf deploy` (main / Active later): production only
+ * - `cf deploy` (main / Active): production only — keep `workersDev: false`
  * - `cf previews deploy` (develop / PRs): Worker Previews — does NOT move Active
- * - `preview.chstainandrestoration.com` is a Preview host (dashboard), not an
- *   Active production custom domain. Do not list it under fetch triggers or a
- *   deploy will re-attach it to Active.
+ * - Apex + www: Active custom domains (`production: true`, `previews: false`)
+ * - `preview.chstainandrestoration.com`: Preview-only host (`production: false`,
+ *   `previews: true`). Listing it here matches the dashboard; Preview uploads
+ *   do not re-apply domain settings.
  *
  * Turnstile: reuse production public sitekey. Secret: TURNSTILE_SECRET.
  * Lead mail: LEAD_TO_EMAIL + LEAD_FROM_EMAIL are Worker secrets (never commit).
- * Ballpark rates: BALLPARK_PRICING_JSON is a Worker secret — never commit rates.
+ *
+ * Ballpark rates — single source of truth:
+ * - Live value lives only as the Worker dashboard **JSON** binding
+ *   `BALLPARK_PRICING_JSON` (also on Preview base-config). Never commit rates.
+ * - Both surfaces use `unsafe:inherit` so uploads do not wipe or require copying
+ *   rates into GitHub Actions or Workers Builds variables.
+ * - Active (`cf deploy`) also sets `unsafe.metadata.keep_bindings` including
+ *   `json` (belt-and-suspenders for `--force`). Preview Build Output rejects
+ *   unsafe metadata, so keep_bindings is Active-only (`!ctx.isPreview`).
+ * - Local only: gitignored `.dev.vars` for `vp dev`.
+ *
  * Never deploy with `--temporary` / anonymous sandboxes.
  *
  * Secret-like files (.env.example, .env.production) are not read by cf migrate;
  * declare secrets here and set values via `cf` secrets / dashboard / .dev.vars.
  */
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, type UnsafeBinding } from "cf/config";
 
 const TURNSTILE_HOSTNAMES =
   "chstainandrestoration.com,www.chstainandrestoration.com,preview.chstainandrestoration.com,develop.preview.chstainandrestoration.com,cf-preview.preview.chstainandrestoration.com,localhost,127.0.0.1,ryandey.workers.dev,castle-hills.ryandey.workers.dev,develop-castle-hills.ryandey.workers.dev,ballpark-castle-hills.ryandey.workers.dev,cf-preview-castle-hills.ryandey.workers.dev,preview-castle-hills.ryandey.workers.dev";
+
+/**
+ * Keep the dashboard JSON object across uploads. `cf` has no first-class
+ * keep_vars; inherit (+ Active keep_bindings) is the escape hatch so CI never
+ * needs a copy of the rates.
+ */
+const ballparkPricingInherit = {
+  type: "unsafe:inherit",
+} as const satisfies UnsafeBinding;
 
 const workerEnv = {
   // Public only.
@@ -38,7 +57,8 @@ const workerEnv = {
   TURNSTILE_SECRET: bindings.secret(),
   LEAD_TO_EMAIL: bindings.secret(),
   LEAD_FROM_EMAIL: bindings.secret(),
-  BALLPARK_PRICING_JSON: bindings.secret(),
+  // Dashboard JSON object — inherit; do not put rates in git or CI.
+  BALLPARK_PRICING_JSON: ballparkPricingInherit,
 };
 
 const observability = {
@@ -58,18 +78,42 @@ const observability = {
 } as const;
 
 /**
- * Preview and Active share the same bindings today (no apex routes, same
- * rate limit / email / public vars). `ctx.isPreview` is true for
- * `cf previews deploy`; diverge here when Preview needs different resources.
+ * Preview and Active share the same bindings today (same rate limit / email /
+ * public vars). Domains differ by surface (apex/www Active; preview. Preview-only).
+ * `ctx.isPreview` is true for `cf previews deploy`.
  */
-export default defineConfig((_ctx) => ({
+export default defineConfig((ctx) => ({
   worker: {
     name: "castle-hills",
     compatibilityDate: "2026-11-07",
     entrypoint: "./src/server.ts",
-    // Keep version/preview URLs available; workers.dev production route stays disabled.
+    // Prod workers.dev route off; version/preview URLs stay on.
+    // Without `domains` or an explicit flag, cf defaults workersDev to true and
+    // drift-checks abort CI deploys against the live subdomain setting.
+    workersDev: false,
     previewUrls: true,
+    domains: [
+      "chstainandrestoration.com",
+      "www.chstainandrestoration.com",
+      {
+        hostname: "preview.chstainandrestoration.com",
+        production: false,
+        previews: true,
+      },
+    ],
     observability,
     env: workerEnv,
+    // Active only: Preview Build Output rejects unsafe.metadata / Cap'n Proto.
+    // cf keepSecrets always; keep json/plain_text so Active `--force` cannot
+    // delete dashboard BALLPARK_PRICING_JSON. Preview relies on inherit + base-config.
+    ...(ctx.isPreview
+      ? {}
+      : {
+          unsafe: {
+            metadata: {
+              keep_bindings: ["plain_text", "json", "secret_text", "secret_key"],
+            },
+          },
+        }),
   },
 }));

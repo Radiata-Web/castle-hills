@@ -24,7 +24,7 @@ const validPricing: PricingConfig = {
 };
 
 describe("loadPricingConfig", () => {
-  it("accepts a JSON string secret (secret_text binding)", () => {
+  it("accepts a JSON string (e.g. serialized config)", () => {
     __resetPricingConfigCacheForTests();
     const cfg = loadPricingConfig({
       BALLPARK_PRICING_JSON: JSON.stringify(validPricing),
@@ -32,7 +32,7 @@ describe("loadPricingConfig", () => {
     expect(cfg).toEqual(validPricing);
   });
 
-  it("accepts an already-parsed object (json binding) without throwing", () => {
+  it("accepts an already-parsed object (dashboard json binding) without throwing", () => {
     __resetPricingConfigCacheForTests();
     // Dashboard / Workers API json bindings inject objects — `.trim()` would throw.
     const cfg = loadPricingConfig({

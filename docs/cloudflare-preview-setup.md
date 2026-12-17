@@ -3,8 +3,7 @@
 **Worker:** `castle-hills` (one Worker for prod Active + development Previews).  
 **Do not** create a separate `castle-hills-preview` Worker.
 
-Netlify remains public production on `main` until Ryan authorizes DNS/hosting cutover.  
-Non-`main` branches publish with **`cf previews deploy`** (Worker Previews). That does **not** move Active Deployment. Prefer Cloudflare Workers Builds once connected; the GitHub Action is a manual fallback.
+Apex/`www` serve Active on Worker `castle-hills`. Non-`main` branches publish with **`cf previews deploy`** (Worker Previews). That does **not** move Active Deployment. Prefer Cloudflare Workers Builds once connected; the GitHub Action is a manual fallback.
 
 Vite plugin **v2** uses `cloudflare.config.ts`. **Wrangler cannot deploy** v2 Build Output — use `cf` (`cf deploy` / `cf previews deploy`) only.
 
@@ -15,7 +14,7 @@ Vite plugin **v2** uses `cloudflare.config.ts`. **Wrangler cannot deploy** v2 Bu
 | Client preview host | `https://preview.chstainandrestoration.com` (Access-gated **Preview** host, not Active) |
 | Branch / PR Previews | `cf previews deploy` → `*.workers.dev` Preview URLs (Access) |
 
-**Forbidden:** Never use temporary / anonymous sandbox deploys. Preview deploys must use Ryan’s Cloudflare account only. Never `cf deploy` from non-`main` if that would promote Active while `preview.` or clients expect isolation.
+**Forbidden:** Never use temporary / anonymous sandbox deploys. Preview deploys must use Ryan’s Cloudflare account only. Never `cf deploy` from non-`main` (that promotes Active). Never put live `BALLPARK_PRICING_JSON` rates in git, GitHub secrets, or Builds variables.
 
 **Contact form:** posts JSON to `POST /api/v1/contact` (Worker `send_email` → verified destination). Not Netlify Forms.
 
@@ -25,8 +24,8 @@ Vite plugin **v2** uses `cloudflare.config.ts`. **Wrangler cannot deploy** v2 Bu
 
 - `@cloudflare/vite-plugin@2` + `cf` + TanStack Start SSR
 - Custom entry `src/server.ts` (Hono `/api/v1/contact` + `/api/v1/estimate` → TanStack fallback)
-- `cloudflare.config.ts` (public vars + `sendEmail` / rate limit / secrets; **no** Active custom-domain routes until prod cutover)
-- Scripts: `pnpm run deploy` (`cf deploy`, Active — main/cutover only), `pnpm run deploy:preview` (`cf previews deploy`)
+- `cloudflare.config.ts` (public vars + secrets + `workersDev: false` + domains; pricing JSON inherited from dashboard)
+- Scripts: `pnpm run deploy` (`cf deploy`, Active — `main` only), `pnpm run deploy:preview` (`cf previews deploy`)
 - Turnstile existing-widget: sitekey embedded, `TURNSTILE_SECRET` as Worker/Preview secret, canonical siteverify
 - Privacy policy references Cloudflare Turnstile Privacy Addendum
 
@@ -54,11 +53,32 @@ No `CLOUDFLARE_API_TOKEN` / account credentials are available in Cursor secrets 
 1. Cloudflare Dashboard → Workers → `castle-hills` → Builds / Git integration.
 2. Authorize **GitHub** → **Radiata-Web/castle-hills**.
 3. Configure:
-   - **Production branch:** `main` → deploy command `npx cf deploy` (or `pnpm exec cf deploy`)
-   - **Preview builds:** on for non-`main` → `npx cf previews deploy`
+   - **Production branch:** `main`
    - **Build command:** `pnpm install --frozen-lockfile && pnpm run build` (optional gate; `cf` rebuilds as needed)
-4. Keep apex/`www` on Netlify until cutover. `preview.` stays a Preview host (Access).
-5. Secrets: `TURNSTILE_SECRET`, `BALLPARK_PRICING_JSON`, `LEAD_TO_EMAIL`, `LEAD_FROM_EMAIL` (Active + Preview base-config via dashboard / `cf` secrets). Public vars (`VITE_TURNSTILE_SITE_KEY`, `TURNSTILE_HOSTNAMES`) stay in `cloudflare.config.ts`.
+   - **Deploy command (production):** `pnpm exec cf deploy` — use `--force` only per the note below (rates stay on the dashboard)
+   - **Preview builds:** On for non-`main`
+   - **Preview command:** `pnpm exec cf previews deploy`
+4. `preview.` stays a Preview-only host (Access). Apex/`www` are Active domains in `cloudflare.config.ts`.
+5. Secrets (`secret_text`): `TURNSTILE_SECRET`, `LEAD_TO_EMAIL`, `LEAD_FROM_EMAIL` via dashboard / `cf secret put`.
+6. **Pricing — one vault (dashboard JSON only):**
+   - Edit rates only under Worker `castle-hills` → Settings → Variables and Secrets → `BALLPARK_PRICING_JSON` (**JSON** type, not secret_text).
+   - That object is also on Preview **base-config**; do **not** copy it into Builds variables or GitHub Actions secrets.
+   - `cloudflare.config.ts` uses `unsafe:inherit` on both surfaces. Active also sets `unsafe.metadata.keep_bindings` including `json` (`cf` has no first-class `keep_vars`). Preview omits keep_bindings — Build Output rejects unsafe metadata.
+   - Local: `.dev.vars` only for `vp dev`. Public vars stay inline in config.
+
+#### `cf deploy` config conflict / `--force`
+
+`cf deploy` may abort in CI when the Worker was last changed from the dashboard, for example:
+
+```text
+The local configuration being used differs from the remote configuration…
+vars: { - BALLPARK_PRICING_JSON: { …rates… } }
+Aborting… Rerun with `cf deploy --force`
+```
+
+With the current config, **`pnpm exec cf deploy --force` does not drop rates**: Active upload metadata keeps `json` (and secrets) via `keep_bindings`, and the binding is declared as `inherit`. That is safe. What is **not** safe is `--force` on an older commit that omitted pricing without `keep_bindings` / inherit.
+
+Do not push/`Retry` production Builds solely to clear a stale badge while `main` is frozen.
 
 ### Option B — API token + GitHub Action fallback
 

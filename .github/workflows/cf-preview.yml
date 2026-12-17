@@ -39,3 +39,5 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Pricing: dashboard Worker JSON is SSoT (unsafe:inherit; Preview omits
+          # keep_bindings). Do not inject BALLPARK_PRICING_JSON — no Actions rates.

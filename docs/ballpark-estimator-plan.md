@@ -4,7 +4,7 @@ Base branch: `cf-preview` (Cloudflare Workers, Hono on `/api/v1/*`, TanStack Sta
 Route: **`/ballpark-estimate`** (it already exists on `cf-preview` as a stub; this plan replaces the stub).
 Pricing source: Ryan's staining pricing rules, shared privately. **Never commit them, or any real rate, to this repo.**
 
-> **The repo is public** (`Radiata-Web/castle-hills`, visibility `PUBLIC`). Any rate written in source code is public on GitHub. So the rates, minimum, bundle percentage and range spread live in a **Worker secret** (`BALLPARK_PRICING_JSON`). Source code holds only the shape of the formulas, and tests use made-up numbers.
+> **The repo is public** (`Radiata-Web/castle-hills`, visibility `PUBLIC`). Any rate written in source code is public on GitHub. So the rates, minimum, bundle percentage and range spread live in a **Worker JSON binding** (`BALLPARK_PRICING_JSON` dashboard object — not committed). Source code holds only the shape of the formulas, and tests use made-up numbers.
 
 ---
 
@@ -83,7 +83,7 @@ pnpm dlx shadcn@latest add questionnaire dialog alert spinner
 ## 2. Non-negotiable constraints
 
 1. **No price data on the client.** Nothing under `src/routes`, `src/pages`, `src/components` or `src/lib` may import from `src/server/ballpark/*`. The client bundle and API responses never contain rates, per-item prices, subtotals, multipliers, spreads or formulas. The only number the API returns is `range.low` and `range.high`. The exception is the notice **text** (the project minimum and bundling percentage), which the server builds from config.
-2. **No rates in git.** Rates live only in the `BALLPARK_PRICING_JSON` Worker secret: `wrangler secret put BALLPARK_PRICING_JSON`, plus a gitignored `.dev.vars` for local dev. If the secret is missing or invalid, the API returns `503 pricing_unavailable` and the UI shows "call us" (no range).
+2. **No rates in git.** Rates live only in the `BALLPARK_PRICING_JSON` Worker **JSON** binding (dashboard object — one vault). CI/Builds must not duplicate them; `cloudflare.config.ts` inherits the remote JSON (`unsafe:inherit`; Active also uses `keep_bindings`). Local `.dev.vars` only for `vp dev`. If the binding is missing or invalid at runtime, the API returns `503 pricing_unavailable` and the UI shows "call us" (no range).
 3. **Contact info comes before the range.** The range only exists in the response to the request that carries contact details and a valid Turnstile token.
 4. **Turnstile is checked on the server** through the existing `gateTurnstile` (siteverify with action and hostname allowlist), before any pricing work.
 5. **Copy rules.**
@@ -449,7 +449,7 @@ All errors carry `Cache-Control: no-store` and `Content-Type: application/json`.
 
 ## 6. Server pricing design (no numbers in git)
 
-### `BALLPARK_PRICING_JSON` (Worker secret) shape
+### `BALLPARK_PRICING_JSON` (Worker JSON binding) shape
 
 This shape is validated by `pricingConfigSchema` in `src/server/ballpark/pricing-config.server.ts`. The **values** come from Ryan's rules and are entered by Ryan or the coordinator with `wrangler secret put`. They are never written into the repo.
 

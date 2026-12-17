@@ -9,6 +9,7 @@
 
 ### Changed
 
+- Cloudflare Vite plugin **v2** + `cf` CLI: `cloudflare.config.ts` replaces `wrangler.jsonc`; deploy via `cf deploy` / `cf previews deploy` (Wrangler cannot deploy v2 builds)
 - Site-wide primary CTA points to the ballpark estimator; painting pages keep contact CTAs
 - Contact page and footer link to the ballpark tool; Privacy Policy notes ballpark data collection
 - Bundle discount alert leads with “Did you know we offer bundle discounts?” and tells customers to call and mention it to qualify; fractional `bundleDiscountPercent` values (e.g. `0.1`) display as whole percents (`10%`)

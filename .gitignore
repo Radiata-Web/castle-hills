@@ -22,6 +22,7 @@ yarn.lock
 
 # cloudflare / wrangler
 .wrangler/
+.cloudflare/
 .dev.vars
 .dev.vars*
 

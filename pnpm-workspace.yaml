@@ -6,17 +6,23 @@ allowBuilds:
 # float nanoid 3 → 6 or js-yaml 4 → 5.
 overrides:
   sharp: "^0.35.3"
-  hono: "^4.12.34"
-  js-yaml@4: "4.3.1"
+  hono: "^4.13.16"
+  "@hono/node-server": "^2.1.6"
+  js-yaml@4: "4.3.2"
   nanoid@3: "3.3.18"
-  vite@*: "catalog:"
-  # Keep Vitest locked to the Vite+ 1.4.0 bundled runner
+  cross-spawn@7: "7.1.1"
+  semver@6: "6.3.2"
+  semver@7: "7.8.6"
+  ws@8: "8.23.0"
+  # Keep Vitest locked to the Vite+ bundled runner
   # (https://viteplus.dev/guide/upgrade-project).
+  vite@*: "catalog:"
   vitest@*: "catalog:"
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
-  vitest: 5.0.5
+  # Floor for GHSA-p4f5-76q4-ffq7 / GHSA-p79r-mf8q-r78h / GHSA-5qr3-w62x-jmwx
+  vite: npm:@voidzero-dev/vite-plus-core@1.5.1
+  vite-plus: 1.5.1
+  vitest: 5.1.0
 peerDependencyRules:
   allowAny:
     - vite

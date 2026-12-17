@@ -4,7 +4,8 @@
 
 ### Changed
 
-- `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www`/preview domains; `BALLPARK_PRICING_JSON` inherits the dashboard JSON binding (`unsafe:inherit` + `keep_bindings`) so CI never needs a copy of rates
+- `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www`/preview domains; `BALLPARK_PRICING_JSON` inherits the dashboard JSON binding (`unsafe:inherit`; Active `keep_bindings`) so CI never needs a copy of rates
+- Preview deploys omit `unsafe.metadata.keep_bindings` (Build Output rejects unsafe metadata); Active keeps it for `--force` safety
 
 ## November 2026
 

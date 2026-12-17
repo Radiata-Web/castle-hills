@@ -63,7 +63,7 @@ No `CLOUDFLARE_API_TOKEN` / account credentials are available in Cursor secrets 
 6. **Pricing — one vault (dashboard JSON only):**
    - Edit rates only under Worker `castle-hills` → Settings → Variables and Secrets → `BALLPARK_PRICING_JSON` (**JSON** type, not secret_text).
    - That object is also on Preview **base-config**; do **not** copy it into Builds variables or GitHub Actions secrets.
-   - `cloudflare.config.ts` uses `unsafe:inherit` for the binding and `unsafe.metadata.keep_bindings` including `json`, so deploys keep the dashboard value (`cf` has no first-class `keep_vars`).
+   - `cloudflare.config.ts` uses `unsafe:inherit` on both surfaces. Active also sets `unsafe.metadata.keep_bindings` including `json` (`cf` has no first-class `keep_vars`). Preview omits keep_bindings — Build Output rejects unsafe metadata.
    - Local: `.dev.vars` only for `vp dev`. Public vars stay inline in config.
 
 #### `cf deploy` config conflict / `--force`
@@ -76,7 +76,7 @@ vars: { - BALLPARK_PRICING_JSON: { …rates… } }
 Aborting… Rerun with `cf deploy --force`
 ```
 
-With the current config, **`pnpm exec cf deploy --force` does not drop rates**: upload metadata keeps `json` (and secrets) via `keep_bindings`, and the binding is declared as `inherit`. That is safe. What is **not** safe is `--force` on an older commit that omitted pricing without `keep_bindings` / inherit.
+With the current config, **`pnpm exec cf deploy --force` does not drop rates**: Active upload metadata keeps `json` (and secrets) via `keep_bindings`, and the binding is declared as `inherit`. That is safe. What is **not** safe is `--force` on an older commit that omitted pricing without `keep_bindings` / inherit.
 
 Do not push/`Retry` production Builds solely to clear a stale badge while `main` is frozen.
 

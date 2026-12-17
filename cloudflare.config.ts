@@ -16,9 +16,11 @@
  * Ballpark rates — single source of truth:
  * - Live value lives only as the Worker dashboard **JSON** binding
  *   `BALLPARK_PRICING_JSON` (also on Preview base-config). Never commit rates.
- * - Config uses `unsafe:inherit` + `keep_bindings` including `json` so
- *   `cf deploy` / `cf previews deploy` do not wipe or require copying rates into
- *   GitHub Actions or Workers Builds variables.
+ * - Both surfaces use `unsafe:inherit` so uploads do not wipe or require copying
+ *   rates into GitHub Actions or Workers Builds variables.
+ * - Active (`cf deploy`) also sets `unsafe.metadata.keep_bindings` including
+ *   `json` (belt-and-suspenders for `--force`). Preview Build Output rejects
+ *   unsafe metadata, so keep_bindings is Active-only (`!ctx.isPreview`).
  * - Local only: gitignored `.dev.vars` for `vp dev`.
  *
  * Never deploy with `--temporary` / anonymous sandboxes.
@@ -33,7 +35,7 @@ const TURNSTILE_HOSTNAMES =
 
 /**
  * Keep the dashboard JSON object across uploads. `cf` has no first-class
- * keep_vars; inherit + keep_bindings is the supported escape hatch so CI never
+ * keep_vars; inherit (+ Active keep_bindings) is the escape hatch so CI never
  * needs a copy of the rates.
  */
 const ballparkPricingInherit = {
@@ -80,7 +82,7 @@ const observability = {
  * public vars). Domains differ by surface (apex/www Active; preview. Preview-only).
  * `ctx.isPreview` is true for `cf previews deploy`.
  */
-export default defineConfig((_ctx) => ({
+export default defineConfig((ctx) => ({
   worker: {
     name: "castle-hills",
     compatibilityDate: "2026-11-07",
@@ -101,12 +103,17 @@ export default defineConfig((_ctx) => ({
     ],
     observability,
     env: workerEnv,
-    // Belt-and-suspenders: cf always keepSecrets; also keep json/plain_text so a
-    // dash-vs-local --force cannot delete dashboard BALLPARK_PRICING_JSON.
-    unsafe: {
-      metadata: {
-        keep_bindings: ["plain_text", "json", "secret_text", "secret_key"],
-      },
-    },
+    // Active only: Preview Build Output rejects unsafe.metadata / Cap'n Proto.
+    // cf keepSecrets always; keep json/plain_text so Active `--force` cannot
+    // delete dashboard BALLPARK_PRICING_JSON. Preview relies on inherit + base-config.
+    ...(ctx.isPreview
+      ? {}
+      : {
+          unsafe: {
+            metadata: {
+              keep_bindings: ["plain_text", "json", "secret_text", "secret_key"],
+            },
+          },
+        }),
   },
 }));

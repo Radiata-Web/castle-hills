@@ -42,10 +42,10 @@ export default function ServicesCards({ heading, paragraph }: ServicesCardsProps
                   size="lg"
                   variant="outline"
                   className={cn(ctaPrimaryClassName, ctaAfterCopyClassName, "w-fit sm:w-auto")}
-                  render={<a href="#contact" />}
+                  render={<Link to="/ballpark-estimate" />}
                   nativeButton={false}
                 >
-                  Get a Free Estimate
+                  Get a Ballpark Estimate
                   <MoveRight className="ml-2 size-5" />
                 </Button>
               </div>

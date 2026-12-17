@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ctaGroupClassName, ctaPrimaryClassName } from "@/lib/cta";
 import { PHOTOS } from "@/lib/images";
+import { Link } from "@tanstack/react-router";
 import { ArrowDown, MoveRight } from "lucide-react";
 import { ContactForm } from "./forms/contact-form";
 import Image from "@/components/ui/optimized-image";
@@ -48,10 +49,10 @@ export default function Hero() {
               <Button
                 size="lg"
                 className={ctaPrimaryClassName}
-                render={<a href="/#contact" />}
+                render={<Link to="/ballpark-estimate" />}
                 nativeButton={false}
               >
-                Get a Free Estimate
+                Get a Ballpark Estimate
                 <MoveRight className="ml-2 size-5" strokeWidth={1.5} />
               </Button>
               <Button

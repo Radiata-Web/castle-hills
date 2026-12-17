@@ -53,5 +53,5 @@
     "vite-plus": "catalog:",
     "wrangler": "^4.158.0"
   },
-  "packageManager": "pnpm@11.18.0"
+  "packageManager": "pnpm@11.29.1"
 }

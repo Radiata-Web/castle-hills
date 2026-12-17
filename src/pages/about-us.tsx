@@ -48,10 +48,10 @@ export default function OurExpertise() {
               <Button
                 size="lg"
                 className={ctaPrimaryClassName}
-                render={<a href="/#contact" />}
+                render={<Link to="/ballpark-estimate" />}
                 nativeButton={false}
               >
-                Get a Free Estimate
+                Get a Ballpark Estimate
                 <MoveRight className="ml-2 size-5" strokeWidth={1.5} />
               </Button>
               <Button

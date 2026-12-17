@@ -9,7 +9,7 @@ interface ServiceDescProps {
   imageAlt: string;
   header: string;
   content: string;
-  /** Defaults to contact page; use `/#contact` only when embedded on the homepage. */
+  /** Defaults to ballpark estimator; painting pages pass `/contact-us`. */
   estimateHref?: string;
 }
 

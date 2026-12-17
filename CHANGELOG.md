@@ -1,5 +1,11 @@
 # Changelog
 
+## December 2026
+
+### Changed
+
+- `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www` Active domains, Preview-only `preview.` host; document that `cf deploy --force` is unsafe until remote `BALLPARK_PRICING_JSON` is `secret_text` (not a JSON var)
+
 ## November 2026
 
 ### Added

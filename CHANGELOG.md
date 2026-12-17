@@ -4,7 +4,7 @@
 
 ### Changed
 
-- `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www` Active domains, Preview-only `preview.` host; declare `BALLPARK_PRICING_JSON` as `bindings.json` from env (dashboard JSON object — not secret_text) so `cf deploy` does not wipe rates
+- `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www`/preview domains; `BALLPARK_PRICING_JSON` inherits the dashboard JSON binding (`unsafe:inherit` + `keep_bindings`) so CI never needs a copy of rates
 
 ## November 2026
 

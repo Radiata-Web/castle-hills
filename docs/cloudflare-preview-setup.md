@@ -24,7 +24,7 @@ Vite plugin **v2** uses `cloudflare.config.ts`. **Wrangler cannot deploy** v2 Bu
 
 - `@cloudflare/vite-plugin@2` + `cf` + TanStack Start SSR
 - Custom entry `src/server.ts` (Hono `/api/v1/contact` + `/api/v1/estimate` → TanStack fallback)
-- `cloudflare.config.ts` (public vars + secrets + `workersDev: false` + apex/www/preview domains)
+- `cloudflare.config.ts` (public vars + secrets + `workersDev: false` + domains; pricing JSON inherited from dashboard)
 - Scripts: `pnpm run deploy` (`cf deploy`, Active — `main` only), `pnpm run deploy:preview` (`cf previews deploy`)
 - Turnstile existing-widget: sitekey embedded, `TURNSTILE_SECRET` as Worker/Preview secret, canonical siteverify
 - Privacy policy references Cloudflare Turnstile Privacy Addendum

@@ -1,6 +1,8 @@
 # Cloudflare Pages / Workers Static Assets redirect checklist.
 # Port from netlify.toml when cutting over (Phase B/C).
 # Syntax: https://developers.cloudflare.com/workers/static-assets/redirects/
+# Do not put status 410 here — Workers only allow 200/301/302/303/307/308.
+# Junk paths (`/$`, `/&`) → 410 live in Worker code (`src/server/gone-paths.ts`).
 
 /contact /contact-us 301
 /luxury-finishes-coatings /painting 301

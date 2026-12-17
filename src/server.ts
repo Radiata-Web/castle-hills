@@ -11,6 +11,7 @@ import {
   type EstimateHandlerEnv,
   type RateLimitBinding,
 } from "@/server/estimate";
+import { goneResponse, isGonePath } from "@/server/gone-paths";
 import type { SendEmailBinding } from "@/server/lead-email";
 
 type WorkerEnv = EstimateHandlerEnv & {
@@ -107,6 +108,10 @@ api.notFound(() => jsonResponse({ error: "not_found" }, 404));
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    // Workers `_redirects` cannot emit 410 — handle junk paths in Worker code.
+    if (isGonePath(url.pathname)) {
+      return goneResponse(request.method);
+    }
     if (url.pathname.startsWith("/api/")) {
       return api.fetch(request, env, ctx);
     }

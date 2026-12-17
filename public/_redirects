@@ -1,11 +1,8 @@
 # Cloudflare Pages / Workers Static Assets redirects (prod cutover).
 # Syntax: https://developers.cloudflare.com/workers/static-assets/redirects/
-
-# Junk / mangled paths → 410
-/$ /gone.html 410
-/& /gone.html 410
-/%24 /gone.html 410
-/%26 /gone.html 410
+# Allowed status codes: 200, 301, 302, 303, 307, 308 only (no 410).
+# Junk / mangled paths (`/$`, `/&`, and percent-encoded forms) → HTTP 410
+# are handled in Worker code (`src/server/gone-paths.ts`), not here.
 
 /contact /contact-us 301
 /luxury-finishes-coatings /painting 301

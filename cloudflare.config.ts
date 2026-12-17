@@ -3,7 +3,9 @@
  * Never create `castle-hills-preview`.
  *
  * Hosting model:
- * - `cf deploy` (main / Active): production only — keep `workersDev: false`
+ * - `cf deploy --force` (main / Active): production only — keep `workersDev: false`.
+ *   `--force` is required in Workers Builds when Active was last edited in the
+ *   dashboard (secrets / JSON); inherit + keep_bindings keep pricing.
  * - `cf previews deploy` (develop / PRs): Worker Previews — does NOT move Active
  * - Apex + www: Active custom domains (`production: true`, `previews: false`)
  * - `preview.chstainandrestoration.com`: Preview-only host (`production: false`,

@@ -1,5 +1,5 @@
 # Manual / fallback preview deploy to Worker `castle-hills` via `cf previews deploy`.
-# Prefer Cloudflare Workers Builds (production branch = main → cf deploy;
+# Prefer Cloudflare Workers Builds (production branch = main → cf deploy --force;
 # other branches → cf previews deploy). This Action must NOT promote Active and
 # must NOT target a separate `castle-hills-preview` Worker.
 #

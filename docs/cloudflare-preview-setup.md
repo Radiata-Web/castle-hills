@@ -55,9 +55,10 @@ No `CLOUDFLARE_API_TOKEN` / account credentials are available in Cursor secrets 
 3. Configure:
    - **Production branch:** `main`
    - **Build command:** `pnpm install --frozen-lockfile && pnpm run build` (optional gate; `cf` rebuilds as needed)
-   - **Deploy command (production):** `pnpm exec cf deploy` — use `--force` only per the note below (rates stay on the dashboard)
+   - **Deploy command (production):** `pnpm run deploy` (runs `cf deploy --force` — required; see below)
    - **Preview builds:** On for non-`main`
-   - **Preview command:** `pnpm exec cf previews deploy`
+   - **Preview command:** `pnpm exec cf previews deploy` (or `pnpm run deploy:preview`)
+   - **Root directory:** repo root (empty / `.`) — must see `cloudflare.config.ts` and `package.json`
 4. `preview.` stays a Preview-only host (Access). Apex/`www` are Active domains in `cloudflare.config.ts`.
 5. Secrets (`secret_text`): `TURNSTILE_SECRET`, `LEAD_TO_EMAIL`, `LEAD_FROM_EMAIL` via dashboard / `cf secret put`.
 6. **Pricing — one vault (dashboard JSON only):**
@@ -68,17 +69,16 @@ No `CLOUDFLARE_API_TOKEN` / account credentials are available in Cursor secrets 
 
 #### `cf deploy` config conflict / `--force`
 
-`cf deploy` may abort in CI when the Worker was last changed from the dashboard, for example:
+Dashboard edits (secrets, JSON bindings, trigger toggles) set the Worker’s `last_deployed_from` to `dash`. The next Workers Builds `cf deploy` then enters Cloudflare’s remote-config conflict path. In CI that path is **strict** unless you pass `--force`, so production Builds fail (abort and/or `APIError [10222]` / 404 while reconciling dash vs local). Preview (`cf previews deploy`) does not take this Active path — which is why develop Preview can be green while `main` Builds stay red.
 
-```text
-The local configuration being used differs from the remote configuration…
-vars: { - BALLPARK_PRICING_JSON: { …rates… } }
-Aborting… Rerun with `cf deploy --force`
-```
+**Required for production Builds:** deploy with `--force` every time:
 
-With the current config, **`pnpm exec cf deploy --force` does not drop rates**: Active upload metadata keeps `json` (and secrets) via `keep_bindings`, and the binding is declared as `inherit`. That is safe. What is **not** safe is `--force` on an older commit that omitted pricing without `keep_bindings` / inherit.
+- Repo script: `pnpm run deploy` → `cf deploy --force`
+- Or dash Deploy command: `pnpm exec cf deploy --force`
 
-Do not push/`Retry` production Builds solely to clear a stale badge while `main` is frozen.
+With the current config this **does not drop rates**: Active upload metadata keeps `json` (and secrets) via `keep_bindings`, and `BALLPARK_PRICING_JSON` is `unsafe:inherit`. What is **not** safe is `--force` on an older commit that omitted pricing without `keep_bindings` / inherit.
+
+After changing the Deploy command, **Retry** the failed production build (or push to `main`). Confirm Active version moves and `BALLPARK_PRICING_JSON` remains type `json`.
 
 ### Option B — API token + GitHub Action fallback
 

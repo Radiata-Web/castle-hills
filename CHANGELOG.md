@@ -1,5 +1,11 @@
 # Changelog
 
+## December 2026
+
+### Changed
+
+- `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www` Active domains, Preview-only `preview.` host; declare `BALLPARK_PRICING_JSON` as `bindings.json` from env (dashboard JSON object — not secret_text) so `cf deploy` does not wipe rates
+
 ## November 2026
 
 ### Added

@@ -1,10 +1,11 @@
-# Manual / fallback preview deploy to Worker `castle-hills` via `wrangler preview`.
-# Prefer Cloudflare Workers Builds (production branch = main → wrangler deploy;
-# other branches → wrangler preview). This Action must NOT promote Active and
+# Manual / fallback preview deploy to Worker `castle-hills` via `cf previews deploy`.
+# Prefer Cloudflare Workers Builds (production branch = main → cf deploy;
+# other branches → cf previews deploy). This Action must NOT promote Active and
 # must NOT target a separate `castle-hills-preview` Worker.
 #
 # Requires GitHub secrets CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (Ryan adds
 # in repo Settings → Secrets — never paste into chat).
+# Wrangler cannot deploy Vite plugin v2 Build Output — use `cf` only.
 name: Cloudflare preview
 
 on:
@@ -17,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      CF_SEND_TELEMETRY: "false"
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -28,9 +31,11 @@ jobs:
       - run: pnpm test
       - run: pnpm run build
       - run: pnpm run check:pricing-leak
+      # `cf previews deploy` rebuilds with isPreview=true (required for Preview
+      # Build Output). A plain `vp build` / `cf build` is production-shaped and
+      # cannot be passed via --prebuilt.
       - name: Publish Worker Preview
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: preview
+        run: pnpm exec cf previews deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

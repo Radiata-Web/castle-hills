@@ -9,7 +9,8 @@ import { defineConfig, lazyPlugins } from "vite-plus";
  * Cloudflare Workers host (TanStack Start + Workers Static Assets).
  * Netlify plugin intentionally removed — public production stays on Netlify
  * via `main` until Ryan authorizes cutover. Non-main deploys use
- * `wrangler preview` (Worker Previews), not Active.
+ * `cf previews deploy` (Worker Previews), not Active. Config: cloudflare.config.ts
+ * (Vite plugin v2 — no configPath / wrangler.jsonc).
  */
 export default defineConfig({
   fmt: {

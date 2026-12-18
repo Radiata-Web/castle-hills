@@ -5,6 +5,7 @@
 ### Changed
 
 - Hero, services, and about-us primary CTAs link to `/ballpark-estimate` (label “Get a Ballpark Estimate”) for a quick mobile path into the tool; painting pages still use contact
+- Production deploy script is `cf deploy --force` so Workers Builds can upload after dashboard secret/binding edits (`last_deployed_from: dash`); rates stay via inherit + Active `keep_bindings`
 - `cloudflare.config.ts`: explicit `workersDev: false`, apex/`www`/preview domains; `BALLPARK_PRICING_JSON` inherits the dashboard JSON binding (`unsafe:inherit`; Active `keep_bindings`) so CI never needs a copy of rates
 - Preview deploys omit `unsafe.metadata.keep_bindings` (Build Output rejects unsafe metadata); Active keeps it for `--force` safety
 
